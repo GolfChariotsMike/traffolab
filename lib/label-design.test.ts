@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
   DEFAULT_DESIGN,
   MAX_PLATE_HEIGHT_MM,
@@ -14,6 +15,7 @@ import {
   clampPlateSize,
   createLegendDesign,
   createOrderLine,
+  designSummary,
   createTextObject,
   engraveLayout,
   exactSizePreset,
@@ -25,6 +27,7 @@ import {
   resizeTextObject,
   serializeLightBurnSvg,
   shrinkTextToPlate,
+  withLineAdhesive,
   textMetrics,
   wrapLegendToFit,
   type ResizeHandle,
@@ -649,6 +652,61 @@ function assertFills(
   );
   assert.equal(tinyFit.fontSize, MIN_FONT_MM);
   assert.equal(tinyFit.text, unbroken);
+}
+
+{
+  assert.equal(DEFAULT_DESIGN.adhesive3m, true);
+  const csvPlate = createLegendDesign("yellow-black", 45, 12, "MAIN SWITCH");
+  assert.equal(csvPlate.adhesive3m, true);
+  assert.match(designSummary(csvPlate), /3M adhesive backing$/);
+  const line = createOrderLine(csvPlate, 2);
+  assert.equal(line.design.adhesive3m, true);
+  assert.match(line.svg, /3M adhesive: yes/);
+
+  const plain = withLineAdhesive(line, false);
+  assert.equal(plain.design.adhesive3m, false);
+  assert.equal(plain.qty, 2);
+  assert.match(plain.svg, /3M adhesive: no/);
+  assert.match(designSummary(plain.design), /No adhesive$/);
+  assert.equal(withLineAdhesive(plain, false), plain);
+  const restored = withLineAdhesive(plain, true);
+  assert.equal(restored.design.adhesive3m, true);
+  assert.match(restored.svg, /3M adhesive: yes/);
+
+  const savedPlain = {
+    ...DEFAULT_DESIGN,
+    adhesive3m: false,
+    objects: DEFAULT_DESIGN.objects,
+  };
+  assert.equal(parseStoredDesign(savedPlain).adhesive3m, false);
+  const savedLines = parseOrderLines([
+    { id: "saved-plain", qty: 1, design: savedPlain, svg: "<svg></svg>" },
+  ]);
+  assert.equal(savedLines[0]?.design.adhesive3m, false);
+  assert.equal(parseDesign({ ...savedPlain, adhesive3m: "yes" }), null);
+}
+
+{
+  const designer = readFileSync(
+    new URL("../components/designer/plate-setup.tsx", import.meta.url),
+    "utf8"
+  );
+  const review = readFileSync(
+    new URL("../components/order/order-summary.tsx", import.meta.url),
+    "utf8"
+  );
+  const choice = readFileSync(
+    new URL("../components/backing-choice.tsx", import.meta.url),
+    "utf8"
+  );
+  assert.match(designer, /<BackingChoice/);
+  assert.doesNotMatch(designer, /Switch/);
+  assert.match(review, /name="order-backing"/);
+  assert.match(review, /withLineAdhesive/);
+  assert.match(choice, /3M adhesive backing \(included\)/);
+  assert.match(choice, /No adhesive/);
+  assert.doesNotMatch(`${designer}\n${review}\n${choice}`, /screw/i);
+  assert.doesNotMatch(`${designer}\n${review}\n${choice}`, /Stik Stickers|TraffoLab/);
 }
 
 console.log("label-design tests passed");

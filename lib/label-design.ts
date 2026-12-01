@@ -214,7 +214,8 @@ export const DEFAULT_DESIGN: LabelDesign = {
   widthMm: DEFAULT_PRESET.widthMm,
   heightMm: DEFAULT_PRESET.heightMm,
   colourPair: "yellow-black",
-  adhesive3m: false,
+  // New plates include 3M adhesive. A stored draft with adhesive3m: false stays plain.
+  adhesive3m: true,
   objects: [],
 };
 
@@ -1269,9 +1270,8 @@ export function colourPairOf(design: LabelDesign) {
 
 export function designSummary(design: LabelDesign) {
   const colours = colourPairOf(design);
-  return `${design.widthMm} × ${design.heightMm} mm · ${colours.label} · square corners${
-    design.adhesive3m ? " · 3M adhesive" : ""
-  }`;
+  const backing = design.adhesive3m ? "3M adhesive backing" : "No adhesive";
+  return `${design.widthMm} × ${design.heightMm} mm · ${colours.label} · square corners · ${backing}`;
 }
 
 export function plateFilename(design: LabelDesign) {
@@ -1296,7 +1296,7 @@ export function createLegendDesign(
     version: DESIGN_VERSION,
     ...size,
     colourPair,
-    adhesive3m: false,
+    adhesive3m: DEFAULT_DESIGN.adhesive3m,
     objects: [
       fitTextToPlate(
         {
@@ -1447,6 +1447,13 @@ export function serializeLightBurnSvg(design: LabelDesign) {
   </g>
 </svg>
 `;
+}
+
+/** Keep the stored SVG in step when a customer changes backing on a draft line. */
+export function withLineAdhesive(line: OrderLine, adhesive3m: boolean): OrderLine {
+  if (line.design.adhesive3m === adhesive3m) return line;
+  const design = { ...line.design, adhesive3m };
+  return { ...line, design, svg: serializeLightBurnSvg(design) };
 }
 
 export function downloadSvg(svg: string, filename: string) {

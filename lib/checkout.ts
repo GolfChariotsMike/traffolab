@@ -110,7 +110,8 @@ function parseLineDesign(
     colourPair = row.colourPair;
   }
 
-  let adhesive3m = false;
+  // Omitted means the included backing. An explicit false is a plain-plate opt-out.
+  let adhesive3m = true;
   if (row.adhesive3m != null) {
     if (typeof row.adhesive3m !== "boolean") {
       return {
@@ -356,7 +357,7 @@ export function buildCheckout(request: CheckoutRequest): BuiltCheckout {
       lineCents: priced.lineCents,
       colourPair,
       colourLabel: COLOUR_PAIRS[colourPair].label,
-      adhesive3m: input.adhesive3m === true,
+      adhesive3m: input.adhesive3m !== false,
       text,
       objects,
     };

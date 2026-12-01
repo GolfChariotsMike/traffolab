@@ -131,9 +131,10 @@ assert.equal(CUT_PREVIEW_LOCKED, "Locked until the customer approves the proof."
 
 const board = readFileSync(new URL("../components/admin/orders-board.tsx", import.meta.url), "utf8");
 const dialogAt = board.indexOf('aria-labelledby="order-dialog-title"');
-const panelAt = board.indexOf("<CustomCutFilePanel", dialogAt);
+const previewAt = board.indexOf("<CutFilePreview", dialogAt);
 const customerAt = board.indexOf(">Customer<", dialogAt);
 assert.match(board, /<CutFilePreview/);
-assert.ok(dialogAt > 0 && panelAt > dialogAt && customerAt > panelAt);
+assert.doesNotMatch(board, /CustomCutFilePanel/);
+assert.ok(dialogAt > 0 && previewAt > dialogAt && customerAt > previewAt);
 
 console.log("lib/cut-file-preview.test.ts: ok");

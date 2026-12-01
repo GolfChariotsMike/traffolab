@@ -34,9 +34,16 @@ function mappingFor(headers: string[]) {
   const lines = orderLinesFromPreview(preview);
   assert.equal(lines[0]?.design.widthMm, 45);
   assert.equal(lines[0]?.design.heightMm, 12);
+  assert.equal(lines.every((line) => line.design.adhesive3m === true), true);
   const reloaded = parseOrderLines(JSON.parse(JSON.stringify(lines)));
   assert.equal(reloaded[0]?.design.widthMm, 45);
   assert.equal(reloaded[0]?.design.heightMm, 12);
+  assert.equal(reloaded[0]?.design.adhesive3m, true);
+  const optedOut = JSON.parse(JSON.stringify(lines)) as typeof lines;
+  optedOut[0].design.adhesive3m = false;
+  const keptPlain = parseOrderLines(optedOut);
+  assert.equal(keptPlain[0]?.design.adhesive3m, false);
+  assert.equal(keptPlain[1]?.design.adhesive3m, true);
   // Same JSON the CSV “Open in designer” button writes for the plate designer.
   const opened = parseStoredDesign(JSON.parse(JSON.stringify(lines[0]?.design)));
   assert.equal(opened.widthMm, 45);

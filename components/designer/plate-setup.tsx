@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { BackingChoice } from "@/components/backing-choice";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import {
   COLOUR_PAIRS,
@@ -138,23 +138,12 @@ export function PlateSetup({
         </p>
       </Fieldset>
 
-      <Fieldset legend="Backing">
-        <div className="flex items-center justify-between gap-3 border border-white/10 bg-charcoal/60 px-3 py-2.5">
-          <div>
-            <Label htmlFor="adhesive-3m" className="text-sm text-paper">
-              3M adhesive
-            </Label>
-            <p className="mt-1 text-[11px] text-paper/45">
-              Stored with the job. Not priced in this step.
-            </p>
-          </div>
-          <Switch
-            id="adhesive-3m"
-            checked={design.adhesive3m}
-            onCheckedChange={onAdhesive}
-          />
-        </div>
-      </Fieldset>
+      <BackingChoice
+        name="plate-backing"
+        value={design.adhesive3m}
+        onChange={onAdhesive}
+        description="3M adhesive backing is included. Choose no adhesive for a plain plate."
+      />
     </div>
   );
 }
