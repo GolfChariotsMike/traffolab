@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { BackingChoice } from "@/components/backing-choice";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -14,6 +15,7 @@ import {
   designSummary,
   readStoredOrderLines,
   uniformTextGroups,
+  withLineAdhesive,
   type OrderLine,
 } from "@/lib/label-design";
 import {
@@ -79,6 +81,21 @@ export function OrderSummary() {
     return window.localStorage.getItem(UNIFORM_TEXT_MM_STORAGE_KEY) ?? "";
   });
   const quote = quoteOrder(plateFields(lines), shipping);
+  const adhesiveCount = lines.filter((line) => line.design.adhesive3m).length;
+  const backingValue =
+    lines.length === 0
+      ? true
+      : adhesiveCount === lines.length
+        ? true
+        : adhesiveCount === 0
+          ? false
+          : "mixed";
+  const backingDescription =
+    backingValue === "mixed"
+      ? `${adhesiveCount} of ${lines.length} plates include 3M adhesive backing. The rest are plain. Choose one option to set every plate, or change a single plate below.`
+      : backingValue
+        ? "Every plate in this order includes 3M adhesive backing. Switch the whole order to plain plates here, or change one plate in the list."
+        : "Every plate in this order is plain. Switch the whole order back to 3M adhesive backing here, or change one plate in the list.";
 
   const persistLines = (next: OrderLine[]) => {
     setLines(next);
@@ -195,6 +212,15 @@ export function OrderSummary() {
           </div>
         ) : (
           <>
+            <BackingChoice
+              name="order-backing"
+              value={backingValue}
+              description={backingDescription}
+              onChange={(adhesive3m) =>
+                persistLines(lines.map((line) => withLineAdhesive(line, adhesive3m)))
+              }
+            />
+
             <ul className="flex flex-col gap-3">
               {lines.map((line, index) => {
                 const colours = colourPairOf(line.design);
@@ -224,6 +250,21 @@ export function OrderSummary() {
                         aria-hidden
                         className="size-10 shrink-0 border border-black/30"
                         style={{ backgroundColor: colours.face }}
+                      />
+                    </div>
+                    <div className="mt-4">
+                      <BackingChoice
+                        name={`plate-backing-${line.id}`}
+                        legend="This plate"
+                        density="compact"
+                        value={line.design.adhesive3m}
+                        onChange={(adhesive3m) =>
+                          persistLines(
+                            lines.map((item) =>
+                              item.id === line.id ? withLineAdhesive(item, adhesive3m) : item
+                            )
+                          )
+                        }
                       />
                     </div>
                     <div className="mt-4 flex flex-wrap items-end justify-between gap-4">

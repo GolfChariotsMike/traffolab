@@ -105,6 +105,7 @@ import { priceForPlate, quoteOrder, shippingCents } from "./pricing";
   );
   assert.equal(built.metadata.totalCents, "1600");
   assert.equal(built.metadata.shippingMethodId, "standard");
+  assert.equal(built.plates[0].adhesive3m, true);
 }
 
 {
@@ -158,6 +159,33 @@ import { priceForPlate, quoteOrder, shippingCents } from "./pricing";
   assert.equal(parsed.value.plates[0].adhesive3m, true);
   assert.equal(parsed.value.plates[0].unitCents, 150);
   assert.equal(parsed.value.plates[0].objects[0].fontSize, 4);
+}
+
+{
+  const omitted = parseCheckoutBody({
+    customerEmail: "buyer@example.com",
+    shippingMethodId: "standard",
+    lines: [{ widthMm: 20, heightMm: 10, qty: 1 }],
+  });
+  assert.equal(omitted.ok, true);
+  if (!omitted.ok) throw new Error("expected ok");
+  assert.equal(omitted.value.plates[0].adhesive3m, true);
+
+  const plain = parseCheckoutBody({
+    customerEmail: "buyer@example.com",
+    shippingMethodId: "standard",
+    lines: [{ widthMm: 20, heightMm: 10, qty: 1, adhesive3m: false }],
+  });
+  assert.equal(plain.ok, true);
+  if (!plain.ok) throw new Error("expected ok");
+  assert.equal(plain.value.plates[0].adhesive3m, false);
+
+  const invalidFlag = parseCheckoutBody({
+    customerEmail: "buyer@example.com",
+    shippingMethodId: "standard",
+    lines: [{ widthMm: 20, heightMm: 10, qty: 1, adhesive3m: "yes" }],
+  });
+  assert.equal(invalidFlag.ok, false);
 }
 
 {

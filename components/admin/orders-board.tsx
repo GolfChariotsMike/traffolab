@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Download, X } from "lucide-react";
 import { CutFilePreview } from "@/components/admin/cut-file-preview";
@@ -317,185 +317,6 @@ function OrderFileCell({
   );
 }
 
-function CustomCutFilePanel({
-  order,
-  downloadHold,
-  platesLocked,
-  onOrder,
-}: {
-  order: SavedOrder;
-  downloadHold: string | null;
-  platesLocked: boolean;
-  onOrder: (order: SavedOrder) => void;
-}) {
-  const files = order.customCutFiles ?? [];
-  const fileRef = useRef<HTMLInputElement>(null);
-  const [note, setNote] = useState("");
-  const [addAnother, setAddAnother] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [removing, setRemoving] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-
-  async function onSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const input = fileRef.current;
-    const file = input?.files?.[0];
-    if (!file) {
-      setError("Choose an SVG, LightBurn, or zip file.");
-      setMessage(null);
-      return;
-    }
-    setUploading(true);
-    setError(null);
-    setMessage(null);
-    try {
-      const body = new FormData();
-      body.set("file", file);
-      body.set("note", note);
-      body.set("mode", files.length > 0 && addAnother ? "add" : "replace");
-      const response = await fetch(`/api/admin/orders/${order.orderNumber}/cut-files/`, {
-        method: "POST",
-        body,
-      });
-      const payload = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-        order?: SavedOrder;
-      } | null;
-      if (!response.ok || !payload?.ok || !payload.order) {
-        setError(payload?.error || "Could not attach that cut file.");
-        setUploading(false);
-        return;
-      }
-      onOrder(payload.order);
-      setMessage(files.length > 0 && !addAnother ? "Cut file replaced." : "Cut file attached.");
-      setNote("");
-      setAddAnother(false);
-      if (input) input.value = "";
-      setUploading(false);
-    } catch {
-      setError("Could not attach that cut file.");
-      setUploading(false);
-    }
-  }
-
-  async function removeFile(filename: string) {
-    setRemoving(filename);
-    setError(null);
-    setMessage(null);
-    try {
-      const response = await fetch(`/api/admin/orders/${order.orderNumber}/cut-files/`, {
-        method: "DELETE",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ filename }),
-      });
-      const payload = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        error?: string;
-        order?: SavedOrder;
-      } | null;
-      if (!response.ok || !payload?.ok || !payload.order) {
-        setError(payload?.error || "Could not remove that cut file.");
-        setRemoving(null);
-        return;
-      }
-      onOrder(payload.order);
-      setMessage("Cut file removed. Downloads use the auto-generated file again.");
-      setRemoving(null);
-    } catch {
-      setError("Could not remove that cut file.");
-      setRemoving(null);
-    }
-  }
-
-  return (
-    <>
-    <CutFilePreview orderNumber={order.orderNumber} downloadHold={downloadHold} />
-    <section className="mt-4 rounded-lg border border-white/15 p-3">
-      <h3 className="text-sm font-semibold">Custom cut file</h3>
-      {files.length > 0 ? (
-        <ul className="mt-2 flex flex-col gap-2">
-          {files.map((file) => (
-            <li key={file.path}>
-              <p className="font-mono text-xs break-all text-paper">{file.filename}</p>
-              {file.note ? <p className="mt-1 text-sm text-white/80">{file.note}</p> : null}
-              <button
-                type="button"
-                className="mt-1 text-xs text-white/55 underline decoration-white/30 underline-offset-2 hover:text-white"
-                disabled={removing === file.filename}
-                onClick={() => void removeFile(file.filename)}
-              >
-                {removing === file.filename ? "Removing…" : "Remove"}
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p className="mt-2 text-sm text-white/60">
-          No hand-made file. The yellow download builds an Arial zip from the plate text.
-        </p>
-      )}
-      {platesLocked ? (
-        <p className="mt-3 text-sm text-white/70">
-          Plate and text edits are locked while a proof is out. Cut files can still be attached or
-          replaced.
-        </p>
-      ) : null}
-      <form className="mt-3 flex flex-col gap-3" onSubmit={(event) => void onSubmit(event)}>
-        <label className="flex flex-col gap-1.5 text-sm">
-          SVG, LightBurn, or zip
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".svg,.lbrn,.lbrn2,.zip,image/svg+xml,application/xml,application/zip"
-            className="text-sm text-white/80 file:mr-3 file:rounded-md file:border-0 file:bg-white/10 file:px-3 file:py-1.5 file:text-sm file:text-paper"
-          />
-        </label>
-        <label className="flex flex-col gap-1.5 text-sm">
-          Note for the workshop
-          <input
-            value={note}
-            onChange={(event) => setNote(event.target.value)}
-            maxLength={500}
-            placeholder="Logo + Gadugi Bold. Open in LightBurn with the font installed."
-            className="h-10 rounded-lg border border-white/15 bg-black px-3"
-          />
-        </label>
-        {files.length > 0 ? (
-          <label className="flex items-start gap-2 text-sm text-white/70">
-            <input
-              type="checkbox"
-              className="mt-1 size-4 accent-[#fee100]"
-              checked={addAnother}
-              onChange={(event) => setAddAnother(event.target.checked)}
-            />
-            <span>Add alongside the current file. Leave this off to replace it.</span>
-          </label>
-        ) : null}
-        {error ? (
-          <p role="alert" className="text-sm text-red-300">
-            {error}
-          </p>
-        ) : null}
-        {message ? (
-          <p role="status" className="text-sm text-[#3ddc97]">
-            {message}
-          </p>
-        ) : null}
-        <Button
-          type="submit"
-          className="bg-[#fee100] text-[#12151a] hover:bg-[#ffe866]"
-          disabled={uploading}
-        >
-          {uploading ? "Saving…" : files.length > 0 && !addAnother ? "Replace cut file" : "Attach cut file"}
-        </Button>
-      </form>
-    </section>
-    </>
-  );
-}
-
 function proofColumnLabel(summary: ProofSummary | undefined) {
   switch (summary?.state) {
     case "awaiting":
@@ -557,6 +378,7 @@ export function OrdersBoard({
     [orders, filter]
   );
   const selected = orders.find((order) => order.orderNumber === selectedId) ?? null;
+  const selectedCutFiles = selected?.customCutFiles ?? [];
 
   function openOrder(order: SavedOrder) {
     setSelectedId(order.orderNumber);
@@ -992,19 +814,25 @@ export function OrdersBoard({
               </button>
             </div>
 
-            <CustomCutFilePanel
-              key={`cut-file-${selected.orderNumber}`}
-              order={selected}
+            <CutFilePreview
+              orderNumber={selected.orderNumber}
               downloadHold={cutFileDownloadHold(selectedProof)}
-              platesLocked={platesLocked}
-              onOrder={(savedOrder) => {
-                setOrders((current) =>
-                  current.map((item) =>
-                    item.orderNumber === savedOrder.orderNumber ? savedOrder : item
-                  )
-                );
-              }}
             />
+            {selectedCutFiles.length > 0 ? (
+              <div className="mt-2 text-sm text-white/70">
+                <p>
+                  Workshop cut file saved for this order:{" "}
+                  {selectedCutFiles.map((file) => file.filename).join(", ")}.
+                </p>
+                {selectedCutFiles.map((file) =>
+                  file.note ? (
+                    <p key={file.path} className="mt-1">
+                      {file.note}
+                    </p>
+                  ) : null
+                )}
+              </div>
+            ) : null}
 
             <section className="mt-4">
               <h3 className="text-sm font-semibold">Customer</h3>
