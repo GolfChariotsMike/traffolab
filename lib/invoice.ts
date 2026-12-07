@@ -1,19 +1,28 @@
 /**
  * Tax invoices for approved TraffLabels proofs. Pure helpers — no Stripe, no database.
  *
- * Proof line prices are the ex-GST cents stored on the order. GST is 10% of that
- * ex-GST total, rounded half up, which is the figure the customer approved.
+ * Proof line prices are the ex-GST cents stored on the order. When those plates
+ * sit under two or more purchase orders (the plate `location`, for example
+ * "PO# 186BANN"), each PO is its own line and the amount is the exact sum of
+ * that PO's plate cents. One PO, or none, stays a line per size. GST is 10% of
+ * the ex-GST total, rounded half up, which is the figure the customer approved.
  * GST is its own invoice line so the Stripe total matches that approved total
- * to the cent. Stripe's per-line tax rounding would not.
+ * to the cent. Stripe's per-line tax rounding would not. Shipping stays its own line.
  */
 
 import { FOOTER_LINE, SALES_EMAIL } from "@/lib/account-application-copy";
-import { parseInvoiceCc, type SavedOrder, type ShippingAddress } from "@/lib/orders";
+import {
+  parseInvoiceCc,
+  type SavedOrder,
+  type ShippingAddress,
+  type StoredPlate,
+} from "@/lib/orders";
 
 export { parseInvoiceCc };
 import { formatAud } from "@/lib/pricing";
 import {
   proofPriceSummary,
+  type ProofPriceLine,
   type ProofPriceSummary,
   type ProofRecord,
 } from "@/lib/proofs";
@@ -152,22 +161,17 @@ export function invoiceLineTotal(lines: InvoiceLine[]) {
 }
 
 /**
- * Plate and postage lines use the ex-GST cents on the proof. A price-adjustment
- * line appears only when those lines do not add up to the stored order total.
- * The GST line is the proof's GST, so the sum is the approved inc-GST total.
+ * Plate and postage lines use the ex-GST cents on the proof. Plates under two
+ * or more purchase orders become one line per PO; otherwise each size stays
+ * its own line. A price-adjustment line appears only when those lines do not
+ * add up to the stored order total. The GST line is the proof's GST, so the
+ * sum is the approved inc-GST total.
  */
-export function buildInvoiceLines(summary: ProofPriceSummary): InvoiceLine[] {
-  const lines: InvoiceLine[] = [];
-  for (const line of summary.lines) {
-    if (line.lineCents === 0) continue;
-    const exactUnit = line.qty > 0 && line.unitCents * line.qty === line.lineCents;
-    lines.push({
-      kind: "plate",
-      description: `Traffolyte labels, ${line.widthMm} × ${line.heightMm} mm`,
-      quantity: exactUnit ? line.qty : 1,
-      unitAmountCents: exactUnit ? line.unitCents : line.lineCents,
-    });
-  }
+export function buildInvoiceLines(
+  summary: ProofPriceSummary,
+  plates?: StoredPlate[]
+): InvoiceLine[] {
+  const lines: InvoiceLine[] = poPlateLines(plates) ?? sizePlateLines(summary.lines);
   if (summary.shippingCents !== 0) {
     lines.push({
       kind: "shipping",
@@ -195,6 +199,170 @@ export function buildInvoiceLines(summary: ProofPriceSummary): InvoiceLine[] {
     });
   }
   return lines;
+}
+
+/** Stripe shows the description on the tax invoice. Keep it inside a single line item. */
+const PO_LINE_DESCRIPTION_MAX = 500;
+
+type PoSize = {
+  widthMm: number;
+  heightMm: number;
+  qty: number;
+  lineCents: number;
+};
+
+/**
+ * Same integer-cent rule as `proofPriceSummary`: a plate's ex-GST line is
+ * unit price × quantity. Summing those cents, rather than averaging a unit
+ * price across sizes, keeps each PO line exact and the invoice total unchanged.
+ */
+function integerCents(value: unknown): number | null {
+  if (typeof value === "string" && /^-?\d+$/.test(value)) {
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) ? parsed : null;
+  }
+  if (typeof value !== "number" || !Number.isInteger(value) || !Number.isSafeInteger(value)) {
+    return null;
+  }
+  return value;
+}
+
+function platePo(plate: StoredPlate) {
+  return (plate.location ?? "").replace(/\s+/g, " ").trim();
+}
+
+function sizePlateLines(lines: ProofPriceLine[]): InvoiceLine[] {
+  const plateLines: InvoiceLine[] = [];
+  for (const line of lines) {
+    if (line.lineCents === 0) continue;
+    const exactUnit = line.qty > 0 && line.unitCents * line.qty === line.lineCents;
+    plateLines.push({
+      kind: "plate",
+      description: `Traffolyte labels, ${line.widthMm} × ${line.heightMm} mm`,
+      quantity: exactUnit ? line.qty : 1,
+      unitAmountCents: exactUnit ? line.unitCents : line.lineCents,
+    });
+  }
+  return plateLines;
+}
+
+/** Group a subset of plates the same way the proof summary groups every plate. */
+function groupPriceLines(plates: StoredPlate[]): ProofPriceLine[] {
+  const grouped = new Map<string, ProofPriceLine>();
+  for (const plate of plates) {
+    const unitCents = integerCents(plate.unitCents) ?? 0;
+    const qty = integerCents(plate.qty) ?? 0;
+    const key = `${plate.widthMm}\0${plate.heightMm}\0${unitCents}`;
+    const lineCents = unitCents * qty;
+    const existing = grouped.get(key);
+    if (existing) {
+      existing.qty += qty;
+      existing.lineCents += lineCents;
+    } else {
+      grouped.set(key, {
+        widthMm: plate.widthMm,
+        heightMm: plate.heightMm,
+        qty,
+        unitCents,
+        lineCents,
+      });
+    }
+  }
+  return [...grouped.values()].sort((a, b) => {
+    const area = a.widthMm * a.heightMm - b.widthMm * b.heightMm;
+    if (area !== 0) return area;
+    if (a.widthMm !== b.widthMm) return a.widthMm - b.widthMm;
+    return a.unitCents - b.unitCents;
+  });
+}
+
+function comparePoSize(a: PoSize, b: PoSize) {
+  const area = b.widthMm * b.heightMm - a.widthMm * a.heightMm;
+  if (area !== 0) return area;
+  if (a.widthMm !== b.widthMm) return b.widthMm - a.widthMm;
+  return b.heightMm - a.heightMm;
+}
+
+function poLineDescription(location: string, sizes: PoSize[]) {
+  const prefix = `${location} - `;
+  const suffix = " Traffolyte labels";
+  const parts = [...sizes]
+    .sort(comparePoSize)
+    .map((size) => `${size.qty} x ${size.widthMm}x${size.heightMm} mm`);
+  const text = (items: string[], more: boolean) =>
+    `${prefix}${items.join(", ")}${more ? ", ..." : ""}${suffix}`;
+  if (text(parts, false).length <= PO_LINE_DESCRIPTION_MAX) return text(parts, false);
+  const kept: string[] = [];
+  for (let index = 0; index < parts.length; index += 1) {
+    const next = [...kept, parts[index]];
+    const more = index < parts.length - 1;
+    if (text(next, more).length > PO_LINE_DESCRIPTION_MAX) break;
+    kept.push(parts[index]);
+  }
+  if (kept.length === 0) {
+    const fallback = `${prefix}...${suffix}`;
+    return fallback.length <= PO_LINE_DESCRIPTION_MAX
+      ? fallback
+      : fallback.slice(0, PO_LINE_DESCRIPTION_MAX);
+  }
+  return text(kept, kept.length < parts.length);
+}
+
+/**
+ * One invoice line per purchase order when the plates use two or more.
+ * Plates with no location keep a size line so their cents stay on a plate
+ * line. Returns null when there is nothing to split, and the caller keeps
+ * the size lines it already builds.
+ */
+function poPlateLines(plates: StoredPlate[] | undefined): InvoiceLine[] | null {
+  if (!plates || plates.length === 0) return null;
+  const groups: Array<{ location: string; sizes: PoSize[]; total: number }> = [];
+  const byKey = new Map<string, (typeof groups)[number]>();
+  const unlocated: StoredPlate[] = [];
+  for (const plate of plates) {
+    const unitCents = integerCents(plate.unitCents) ?? 0;
+    const qty = integerCents(plate.qty) ?? 0;
+    const lineCents = unitCents * qty;
+    if (lineCents === 0) continue;
+    const location = platePo(plate);
+    if (!location) {
+      unlocated.push(plate);
+      continue;
+    }
+    const key = location.toLocaleLowerCase("en-AU");
+    let group = byKey.get(key);
+    if (!group) {
+      group = { location, sizes: [], total: 0 };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.total += lineCents;
+    const size = group.sizes.find(
+      (item) => item.widthMm === plate.widthMm && item.heightMm === plate.heightMm
+    );
+    if (size) {
+      size.qty += qty;
+      size.lineCents += lineCents;
+    } else {
+      group.sizes.push({
+        widthMm: plate.widthMm,
+        heightMm: plate.heightMm,
+        qty,
+        lineCents,
+      });
+    }
+  }
+  const billable = groups.filter((group) => group.total !== 0);
+  if (billable.length < 2) return null;
+  return [
+    ...billable.map((group) => ({
+      kind: "plate" as const,
+      description: poLineDescription(group.location, group.sizes),
+      quantity: 1,
+      unitAmountCents: group.total,
+    })),
+    ...sizePlateLines(groupPriceLines(unlocated)),
+  ];
 }
 
 export function invoiceFooter(gstCents: number, totalIncGstCents: number) {
@@ -273,7 +441,8 @@ export function planProofInvoice(input: {
   const lines = buildInvoiceLines(
     expectedTotalCents === summary.totalIncGstCents
       ? summary
-      : adjustedSummary(summary, expectedTotalCents)
+      : adjustedSummary(summary, expectedTotalCents),
+    input.proof.plates
   );
   if (invoiceLineTotal(lines) !== expectedTotalCents) {
     return { action: "blocked", error: "Invoice lines do not add up to the approved proof total." };
