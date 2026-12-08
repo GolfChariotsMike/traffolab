@@ -5,20 +5,23 @@ import { EngravingScrub } from "@/components/engraving-scrub";
 import { HomeHero } from "@/components/home-hero";
 import { UseCases } from "@/components/use-cases";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl, routes, siteName } from "@/lib/site";
-import { organizationNode, websiteNode } from "@/lib/structured-data";
+import { homeDescription, homeTitle, withPageMeta } from "@/lib/seo-copy";
+import { routes } from "@/lib/site";
+import {
+  localBusinessNode,
+  organizationNode,
+  websiteNode,
+} from "@/lib/structured-data";
 
-export const metadata: Metadata = {
-  title: `${siteName} | Traffolyte Labels for Perth Trades & Custom Work`,
-  description:
-    "Traffolyte labels for Perth trades. Upload a schedule, design a plate online, or contact TraffLabels. Engraved in WA by the Stik Stickers group.",
-  alternates: { canonical: absoluteUrl(routes.home) },
-};
+export const metadata: Metadata = withPageMeta(routes.home, {
+  title: homeTitle,
+  description: homeDescription,
+});
 
 export default function HomePage() {
   return (
     <>
-      <JsonLd data={[organizationNode(), websiteNode()]} />
+      <JsonLd data={[organizationNode(), localBusinessNode(), websiteNode()]} />
       <HomeHero />
       <EngravingScrub />
       <UseCases />

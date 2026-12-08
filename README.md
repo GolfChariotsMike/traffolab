@@ -1,6 +1,6 @@
 # TraffLabels
 
-Traffolyte labels marketing site for Perth / WA. Brand: TraffLabels, under the Stik Stickers group.
+Traffolyte labels marketing site for Perth / WA. Public brand: TraffLabels.
 
 ## Stack
 

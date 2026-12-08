@@ -5,14 +5,15 @@ import { ORDERS_COOKIE, dashboardConfigured, readOrdersSession } from "@/lib/adm
 import { resendConfigured } from "@/lib/admin-mail";
 import { getCostStore } from "@/lib/cost-store";
 import { CostSchemaError, monthSummary, perthMonth, type Cost, type MonthSummary } from "@/lib/costs";
+import { privatePageMeta, withPageMeta } from "@/lib/seo-copy";
 import { getOrderStore } from "@/lib/order-store";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Costs | TraffLabels",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = withPageMeta("/admin/costs/", {
+  ...privatePageMeta.adminCosts,
+  index: false,
+});
 
 export default async function AdminCostsPage() {
   const jar = await cookies();

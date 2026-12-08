@@ -8,22 +8,42 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { CtaBand } from "@/components/cta-band";
-import { FaqList } from "@/components/faq-list";
 import { PageHero } from "@/components/page-hero";
 import { RelatedLinks } from "@/components/related-links";
 import { Section, SectionHeading } from "@/components/section";
+import { FaqList, type FaqItem } from "@/components/faq-list";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl, routes } from "@/lib/site";
-import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
+import { hubDescription, hubTitle, withPageMeta } from "@/lib/seo-copy";
+import { routes } from "@/lib/site";
+import { breadcrumbNode, faqPageNode, serviceNode } from "@/lib/structured-data";
 
-const description =
-  "Order custom Traffolyte labels in Perth — switchboard, circuit ID, and industrial tags. Design online, engraved in WA, Australia-wide shipping. Same-week turnaround target.";
+const faqs: FaqItem[] = [
+  {
+    question: "Where are TraffLabels labels made?",
+    answer:
+      "In Perth, Western Australia. Jobs are nested and laser-engraved locally in Perth, then posted across WA and Australia.",
+  },
+  {
+    question: "How fast can I get labels?",
+    answer:
+      "Same-week turnaround is the target for standard legends once the job is in the nest. Complex schedules or unusual colours can take longer.",
+  },
+  {
+    question: "Is there a minimum order?",
+    answer:
+      "No minimum order. Order a single isolator legend or a full switchboard schedule.",
+  },
+  {
+    question: "Are these vinyl stickers?",
+    answer:
+      "No. Traffolyte is engraving laminate — two-colour sheet the laser cuts through. It is not printed vinyl.",
+  },
+];
 
-export const metadata: Metadata = {
-  title: "Traffolyte Labels Perth | Design Online, Engraved in WA | TraffLabels",
-  description,
-  alternates: { canonical: absoluteUrl(routes.hub) },
-};
+export const metadata: Metadata = withPageMeta(routes.hub, {
+  title: hubTitle,
+  description: hubDescription,
+});
 
 export default function PerthHubPage() {
   return (
@@ -32,9 +52,13 @@ export default function PerthHubPage() {
         data={[
           serviceNode({
             name: "Traffolyte labels in Perth — ordered online, engraved in WA",
-            description,
+            description: hubDescription,
             path: routes.hub,
             areaName: "Perth",
+          }),
+          faqPageNode({
+            path: routes.hub,
+            items: faqs.map(({ question, answer }) => ({ question, answer })),
           }),
           breadcrumbNode([
             { name: "Home", path: routes.home },
@@ -128,6 +152,23 @@ export default function PerthHubPage() {
               description:
                 "Welshpool–Kewdale logistics corridor and metro plant rooms.",
             },
+            {
+              href: routes.equipment,
+              title: "Equipment ID labels",
+              description:
+                "AHU, FCU, condenser, and fan plates engraved locally in Perth.",
+            },
+            {
+              href: routes.valves,
+              title: "Valve tags",
+              description: "Engraved Traffolyte tags for plant-room valves.",
+            },
+            {
+              href: routes.hvac,
+              title: "HVAC-R labels",
+              description:
+                "Mechanical services labels for equipment IDs and valve tags.",
+            },
           ]}
         />
       </Section>
@@ -145,6 +186,12 @@ export default function PerthHubPage() {
           <span className="text-foreground">AS/NZS 3000</span> boards. TraffLabels
           does not claim AS/NZS certification of the labels.
         </p>
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Prefer a spreadsheet? Send a label schedule and TraffLabels returns an
+          online proof with the price before anything is made. Each PO can be
+          its own invoice line. TraffLabels supplies engraved labels Perth
+          electrical and mechanical trades use on boards, valves, and plant.
+        </p>
         <div className="flex flex-wrap gap-3">
           <Button asChild>
             <Link href={routes.order}>Start an order</Link>
@@ -157,48 +204,7 @@ export default function PerthHubPage() {
 
       <Section className="pt-0">
         <SectionHeading eyebrow="FAQ" title="Perth production, plain answers" />
-        <FaqList
-          items={[
-            {
-              question: "Where are TraffLabels labels made?",
-              answer: (
-                <p>
-                  WA production under the Stik Stickers group. Jobs are nested
-                  and laser-engraved in Perth, then posted across WA and
-                  Australia.
-                </p>
-              ),
-            },
-            {
-              question: "How fast can I get labels?",
-              answer: (
-                <p>
-                  Same-week turnaround is the target for standard legends once
-                  the job is in the nest. Complex schedules or unusual colours
-                  can take longer.
-                </p>
-              ),
-            },
-            {
-              question: "Is there a minimum order?",
-              answer: (
-                <p>
-                  No minimum order. Order a single isolator legend or a full
-                  switchboard schedule.
-                </p>
-              ),
-            },
-            {
-              question: "Are these vinyl stickers?",
-              answer: (
-                <p>
-                  No. Traffolyte is engraving laminate — two-colour sheet the
-                  laser cuts through. It is not printed vinyl.
-                </p>
-              ),
-            },
-          ]}
-        />
+        <FaqList items={faqs} />
       </Section>
 
       <CtaBand

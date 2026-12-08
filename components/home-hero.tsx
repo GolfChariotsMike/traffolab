@@ -13,12 +13,12 @@ export function HomeHero() {
             {brandName} · Traffolyte
           </p>
           <h1 className="font-heading text-4xl font-semibold tracking-tight text-balance md:text-5xl">
-            Engraved Traffolyte labels for trades and custom work
+            Engraved Traffolyte labels for Perth trades
           </h1>
           <p className="max-w-xl text-base leading-relaxed text-haze md:text-lg">
-            Permanent Traffolyte labels for switchboards, isolators, and plant —
-            engraved two-colour laminate, not vinyl. Spec the job online or send
-            a schedule; we laser-engrave in WA.
+            Permanent engraved labels Perth trades use on switchboards, isolators,
+            and plant — Traffolyte laminate, not vinyl. Spec the job online or
+            send a schedule; we laser-engrave locally in Perth.
           </p>
           <div className="w-full">
             <Button

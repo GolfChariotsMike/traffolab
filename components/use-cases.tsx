@@ -1,4 +1,12 @@
+import Link from "next/link";
 import { useCases } from "@/lib/engraving";
+import { routes } from "@/lib/site";
+
+const useCaseLinks: Partial<Record<(typeof useCases)[number], string>> = {
+  Switchboards: routes.switchboard,
+  "AC and plant": routes.hvac,
+  "Valve tags": routes.valves,
+};
 
 export function UseCases() {
   return (
@@ -16,21 +24,37 @@ export function UseCases() {
           </h2>
           <p className="text-base leading-relaxed text-haze">
             Same engraved Traffolyte, specified for the job on the board or in
-            the plant room.
+            the plant room. See{" "}
+            <Link
+              href={routes.equipment}
+              className="underline decoration-paper/40 underline-offset-4 hover:text-paper"
+            >
+              equipment ID labels
+            </Link>{" "}
+            for AHUs, FCUs, condensers, and fans.
           </p>
         </div>
         <ul className="grid grid-cols-2 gap-px bg-steel sm:grid-cols-3">
-          {useCases.map((label) => (
-            <li
-              key={label}
-              className="bg-charcoal px-4 py-4 text-sm font-medium tracking-tight md:text-base"
-            >
-              <span className="font-mono text-[10px] tracking-[0.16em] text-laser">
-                /
-              </span>{" "}
-              {label}
-            </li>
-          ))}
+          {useCases.map((label) => {
+            const href = useCaseLinks[label];
+            return (
+              <li
+                key={label}
+                className="bg-charcoal px-4 py-4 text-sm font-medium tracking-tight md:text-base"
+              >
+                <span className="font-mono text-[10px] tracking-[0.16em] text-laser">
+                  /
+                </span>{" "}
+                {href ? (
+                  <Link href={href} className="hover:text-laser">
+                    {label}
+                  </Link>
+                ) : (
+                  label
+                )}
+              </li>
+            );
+          })}
         </ul>
       </div>
     </section>

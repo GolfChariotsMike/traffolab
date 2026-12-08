@@ -219,7 +219,7 @@ export function EngravingScrub() {
           className="absolute inset-0 h-full w-full object-contain"
           muted
           playsInline
-          preload="auto"
+          preload="metadata"
           poster={engravingPoster}
           disablePictureInPicture
           aria-hidden
@@ -232,7 +232,7 @@ export function EngravingScrub() {
           Scroll to scrub the Traffolyte engraving film. The laser cuts
           TraffLabels into a centred plate. Sell points stay on screen once they
           appear: no minimum and easy instant online ordering; engraved finish,
-          not printed, will not rub off like stickers; 3M adhesive option; 100%
+          not printed, will not rub off like stickers; 3M adhesive backing; 100%
           owned and manufactured in Australia; bulk discounts.
         </p>
 

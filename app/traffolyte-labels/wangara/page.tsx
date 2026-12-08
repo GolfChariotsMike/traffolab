@@ -37,26 +37,22 @@ const wangara = {
       title: "What is Traffolyte?",
       description: "Engraving laminate versus vinyl for estate plant rooms.",
     },
+    {
+      href: routes.hvac,
+      title: "HVAC-R labels",
+      description: "Mechanical services plates for Wangara plant and factories.",
+    },
   ],
   faq: [
     {
       question: "Can Wangara jobs hit a same-week target?",
-      answer: (
-        <p>
-          Same-week turnaround is the target for standard legends once checkout
-          is complete and the job is in the LightBurn nest. Large schedules or
-          unusual colours can slip.
-        </p>
-      ),
+      answer:
+        "Same-week turnaround is the target for standard legends once checkout is complete and the job is in the LightBurn nest. Large schedules or unusual colours can slip.",
     },
     {
       question: "Is Wangara a separate factory?",
-      answer: (
-        <p>
-          No. All TraffLabels engraving is WA production under the Stik Stickers
-          group. Wangara is a delivery and trade area, not a second plant.
-        </p>
-      ),
+      answer:
+        "No. All TraffLabels engraving is done locally in Perth. Wangara is a delivery and trade area, not a second plant.",
     },
   ],
 };

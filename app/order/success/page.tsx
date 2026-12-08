@@ -2,18 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ClearPaidDraft } from "@/components/order/clear-paid-draft";
 import { Button } from "@/components/ui/button";
-import { absoluteUrl, productName, routes } from "@/lib/site";
+import { privatePageMeta, withPageMeta } from "@/lib/seo-copy";
+import { productName, routes } from "@/lib/site";
 import { shouldClearOrderDraft } from "@/lib/checkout-return";
 import { persistPaidCheckoutSession } from "@/lib/fulfill-order";
 import { shouldFulfillCheckout } from "@/lib/orders";
 import { retrieveCheckoutSession } from "@/lib/stripe";
 
-export const metadata: Metadata = {
-  title: `Payment received | ${productName}`,
-  description: "Thanks for your TraffLabels order.",
-  alternates: { canonical: absoluteUrl("/order/success/") },
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = withPageMeta("/order/success/", {
+  ...privatePageMeta.success,
+  index: false,
+});
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
 

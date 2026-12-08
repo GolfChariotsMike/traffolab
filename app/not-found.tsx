@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import {
@@ -7,7 +8,14 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty";
+import { privatePageMeta } from "@/lib/seo-copy";
 import { routes } from "@/lib/site";
+
+export const metadata: Metadata = {
+  title: privatePageMeta.notFound.title,
+  description: privatePageMeta.notFound.description,
+  robots: { index: false, follow: false },
+};
 
 export default function NotFound() {
   return (
