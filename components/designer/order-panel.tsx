@@ -24,6 +24,7 @@ export function OrderPanel({
   onContinue,
   continueDisabled = false,
   onOpenInDesigner,
+  onPo,
   listClassName,
 }: {
   lines: OrderLine[];
@@ -32,6 +33,7 @@ export function OrderPanel({
   onContinue: () => void;
   continueDisabled?: boolean;
   onOpenInDesigner?: (line: OrderLine) => void;
+  onPo?: (id: string, po: string) => void;
   listClassName?: string;
 }) {
   const [uniformText, setUniformText] = useState(() => {
@@ -107,6 +109,23 @@ export function OrderPanel({
                   </div>
                 </div>
                 <div className="mt-3 flex items-end justify-between gap-3">
+                  <div className="flex flex-col gap-1">
+                    <Label
+                      htmlFor={`po-${line.id}`}
+                      className="text-[11px] text-paper/65"
+                    >
+                      PO
+                    </Label>
+                    <Input
+                      id={`po-${line.id}`}
+                      value={line.design.po ?? ""}
+                      maxLength={80}
+                      placeholder="Optional"
+                      onChange={(event) => onPo?.(line.id, event.target.value)}
+                      disabled={!onPo}
+                      className="h-7 w-28 bg-charcoal font-mono"
+                    />
+                  </div>
                   <div className="flex flex-col gap-1">
                     <Label
                       htmlFor={`qty-${line.id}`}

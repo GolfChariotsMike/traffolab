@@ -18,7 +18,7 @@ function mappingFor(headers: string[]) {
 
 {
   const parsed = loadCsvDocument(TEMPLATE_CSV);
-  assert.deepEqual(parsed.headers, [...TEMPLATE_FIELDS]);
+  assert.deepEqual(parsed.headers, [...TEMPLATE_FIELDS, "po"]);
   assert.equal(headersMatchTemplate(parsed.headers), true);
   const preview = previewMappedRows(parsed, mappingFor(parsed.headers));
   assert.equal(preview.length, 3);
@@ -42,6 +42,9 @@ function mappingFor(headers: string[]) {
   assert.equal(opened.widthMm, 45);
   assert.equal(opened.heightMm, 12);
   assert.equal(opened.objects[0]?.text, "MAIN SWITCH");
+  assert.equal(opened.po, "186BANN");
+  assert.equal(lines[1]?.design.po, undefined);
+  assert.equal(lines[2]?.design.po, "190CANN");
   assert.notEqual(opened.widthMm, clampPlateSize(45, 12).widthMm);
   const second = parseStoredDesign(JSON.parse(JSON.stringify(lines[1]?.design)));
   assert.equal(second.widthMm, 100);
@@ -53,9 +56,11 @@ function mappingFor(headers: string[]) {
     "color,width_mm,height_mm,legend,quantity\nyellow-black,45,12,MAIN,1\n"
   );
   const mapping = suggestMapping(aliases.headers);
-  assert.deepEqual(mapping, { colour: 0, width: 1, height: 2, text: 3, qty: 4 });
+  assert.deepEqual(mapping, { colour: 0, width: 1, height: 2, text: 3, qty: 4, po: null });
   const short = suggestMapping(["colour", "w", "h", "text", "qty"]);
-  assert.deepEqual(short, { colour: 0, width: 1, height: 2, text: 3, qty: 4 });
+  assert.deepEqual(short, { colour: 0, width: 1, height: 2, text: 3, qty: 4, po: null });
+  const withPo = suggestMapping(["colour", "width", "height", "text", "qty", "PO#"]);
+  assert.equal(withPo.po, 5);
 }
 
 {

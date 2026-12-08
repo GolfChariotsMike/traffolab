@@ -156,6 +156,7 @@ export function parseManualOrder(body: unknown, now = new Date()): ManualOrderOk
                 colourPair: design.colourPair,
                 colourLabel: COLOUR_PAIRS[design.colourPair].label,
                 adhesive3m: design.adhesive3m,
+                ...(design.po ? { po: design.po } : {}),
                 text: design.objects
                   .map((object) => object.text.trim())
                   .filter(Boolean)

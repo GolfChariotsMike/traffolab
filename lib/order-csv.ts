@@ -17,17 +17,20 @@ export const TEMPLATE_FIELDS = [
   "qty",
 ] as const;
 export type CsvField = (typeof TEMPLATE_FIELDS)[number];
-export type ColumnMapping = Record<CsvField, number | null>;
+/** Required columns, plus an optional purchase-order column. */
+export type ColumnMapping = Record<CsvField, number | null> & {
+  po: number | null;
+};
 
 export const MAPPING_STORAGE_KEY = "trafflabels.csvMap.v2";
 export const TEMPLATE_DOWNLOAD_PATH = "/templates/trafflabels-order-template.csv";
 export const TEMPLATE_FILENAME = "trafflabels-order-template.csv";
 
 export const TEMPLATE_CSV = [
-  TEMPLATE_FIELDS.join(","),
-  "yellow-black,45,12,MAIN SWITCH,10",
-  "white-black,100,25,PV ISOLATOR,4",
-  "red-white,60,20,DB-1 CIRCUIT 14,2",
+  [...TEMPLATE_FIELDS, "po"].join(","),
+  "yellow-black,45,12,MAIN SWITCH,10,186BANN",
+  "white-black,100,25,PV ISOLATOR,4,",
+  "red-white,60,20,DB-1 CIRCUIT 14,2,190CANN",
 ].join("\n") + "\n";
 
 const FIELD_ALIASES: Record<CsvField, string[]> = {
@@ -38,6 +41,8 @@ const FIELD_ALIASES: Record<CsvField, string[]> = {
   qty: ["qty", "quantity", "count", "qnty"],
 };
 
+const PO_ALIASES = ["po", "po#", "ponumber", "pono", "purchaseorder", "purchaseordernumber"];
+
 export type ParsedCsv = {
   headers: string[];
   rows: string[][];
@@ -45,7 +50,7 @@ export type ParsedCsv = {
 };
 
 export type CsvCellError = {
-  field: CsvField;
+  field: CsvField | "po";
   message: string;
 };
 
@@ -58,6 +63,7 @@ export type PreviewRow = {
   heightMm: number | null;
   text: string;
   qty: number | null;
+  po: string;
 };
 
 function stripBom(value: string) {
@@ -216,7 +222,7 @@ export function dimensionHint() {
 }
 
 export function emptyMapping(): ColumnMapping {
-  return { colour: null, width: null, height: null, text: null, qty: null };
+  return { colour: null, width: null, height: null, text: null, qty: null, po: null };
 }
 
 export function isCompleteMapping(mapping: ColumnMapping) {
@@ -242,6 +248,10 @@ export function suggestMapping(headers: string[]): ColumnMapping {
       used.add(index);
     }
   }
+  const poIndex = normalized.findIndex(
+    (header, headerIndex) => !used.has(headerIndex) && PO_ALIASES.includes(header.replace(/#/g, ""))
+  );
+  if (poIndex >= 0) mapping.po = poIndex;
   return mapping;
 }
 
@@ -287,17 +297,22 @@ export function resolveMapping(
   headers: string[],
   stored?: ColumnMapping | null
 ): ColumnMapping {
+  const suggested = suggestMapping(headers);
   if (stored && isCompleteMapping(stored)) {
     const inRange = TEMPLATE_FIELDS.every((field) => {
       const index = stored[field];
       return index !== null && index >= 0 && index < headers.length;
     });
-    if (inRange) return stored;
+    const storedPo = stored.po;
+    const poInRange =
+      storedPo == null || (storedPo >= 0 && storedPo < headers.length);
+    if (inRange && poInRange) {
+      return { ...stored, po: storedPo ?? suggested.po };
+    }
   }
-  const suggested = suggestMapping(headers);
   if (looksLikeTemplateDataRow(headers) || headers.every((header) => /^column \d+$/i.test(header))) {
     if (!isCompleteMapping(suggested) && headers.length >= 5) {
-      return { colour: 0, width: 1, height: 2, text: 3, qty: 4 };
+      return { colour: 0, width: 1, height: 2, text: 3, qty: 4, po: null };
     }
   }
   return suggested;
@@ -343,6 +358,7 @@ export function previewMappedRows(
       text: mapping.text === null ? "" : (row[mapping.text] ?? ""),
       qty: mapping.qty === null ? "" : (row[mapping.qty] ?? ""),
     };
+    const poRaw = mapping.po === null ? "" : (row[mapping.po] ?? "");
     const errors: CsvCellError[] = [];
 
     if (mapping.colour === null) {
@@ -388,6 +404,11 @@ export function previewMappedRows(
       errors.push({ field: "qty", message: qtyResult.error });
     }
 
+    const po = poRaw.replace(/\s+/g, " ").trim();
+    if (po.length > 80) {
+      errors.push({ field: "po", message: "Purchase order must be 80 characters or fewer." });
+    }
+
     return {
       sourceIndex,
       values,
@@ -397,6 +418,7 @@ export function previewMappedRows(
       heightMm: "mm" in heightResult ? heightResult.mm : null,
       text,
       qty: "qty" in qtyResult ? qtyResult.qty : null,
+      po: po.length > 80 ? "" : po,
     };
   });
 }
@@ -415,7 +437,7 @@ export function orderLinesFromPreview(rows: PreviewRow[]): OrderLine[] {
     }
     return [
       createOrderLine(
-        createLegendDesign(row.colourPair, row.widthMm, row.heightMm, row.text),
+        createLegendDesign(row.colourPair, row.widthMm, row.heightMm, row.text, row.po),
         row.qty
       ),
     ];

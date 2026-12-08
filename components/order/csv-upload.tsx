@@ -12,6 +12,7 @@ import {
   COLOUR_PAIRS,
   DESIGN_STORAGE_KEY,
   ORDER_STORAGE_KEY,
+  designWithPo,
   readStoredOrderLines,
   type OrderLine,
 } from "@/lib/label-design";
@@ -305,6 +306,15 @@ export function CsvUpload() {
             }
             onRemove={(id) =>
               persistLines(orderLines.filter((line) => line.id !== id))
+            }
+            onPo={(id, po) =>
+              persistLines(
+                orderLines.map((line) =>
+                  line.id === id
+                    ? { ...line, design: designWithPo(line.design, po) }
+                    : line
+                )
+              )
             }
             onContinue={() => router.push(routes.orderCheckout)}
             onOpenInDesigner={openInDesigner}

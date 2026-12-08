@@ -41,6 +41,12 @@ import {
   type ProofSummary,
 } from "@/lib/proofs";
 import { invoiceBoardState, invoiceStatusLabel } from "@/lib/invoice";
+import {
+  groupPlatesByPurchaseOrder,
+  platePurchaseOrder,
+  purchaseOrderSummary,
+  type PurchaseOrderGroup,
+} from "@/lib/plate-po";
 import { SHIPPING_METHODS, formatAud } from "@/lib/pricing";
 import { proofPlateSvg } from "@/lib/proof-plate";
 import { productionDownloadKind } from "@/lib/production-svg";
@@ -60,12 +66,14 @@ function shippingLabel(id: SavedOrder["shippingMethodId"]) {
 function previewPlates(
   plates: SavedOrder["plates"],
   locations: string[],
+  pos: string[],
   uniform: boolean,
   fixedMm: number | null
 ) {
   const located = plates.map((plate, index) => ({
     ...plate,
     location: locations[index] ?? plate.location ?? "",
+    po: pos[index] ?? plate.po ?? "",
   }));
   if (uniform && fixedMm != null) return applyFixedTextSize(located, fixedMm);
   if (uniform) return applyUniformTextSize(located);
@@ -82,6 +90,8 @@ function orderPlateItem(
   fixedMm: number | null,
   location: string,
   onLocation: (value: string) => void,
+  po: string,
+  onPo: (value: string) => void,
   editable: boolean
 ) {
   const fitted = fixedMm != null ? layoutLegendAtFont(source, plate, fixedMm) : null;
@@ -110,21 +120,105 @@ function orderPlateItem(
           </p>
         ) : null}
         {editable ? (
-          <label className="mt-2 flex flex-col gap-1 text-xs text-white/55">
-            Location
-            <input
-              value={location}
-              onChange={(event) => onLocation(event.target.value)}
-              placeholder="e.g. DB room"
-              maxLength={80}
-              className="h-8 rounded-lg border border-white/15 bg-black px-2 text-sm text-paper"
-            />
-          </label>
-        ) : location ? (
-          <span className="mt-2 block text-xs text-white/55">Location: {location}</span>
+          <span className="mt-2 flex flex-col gap-2">
+            <label className="flex flex-col gap-1 text-xs text-white/55">
+              Purchase order
+              <input
+                value={po}
+                onChange={(event) => onPo(event.target.value)}
+                placeholder="e.g. 186BANN"
+                maxLength={80}
+                className="h-8 rounded-lg border border-white/15 bg-black px-2 text-sm text-paper"
+              />
+            </label>
+            {!po.trim() && platePurchaseOrder({ location }) ? (
+              <span className="text-xs text-white/45">
+                Location still has {platePurchaseOrder({ location })}. Saving a purchase order here
+                replaces that for sorting.
+              </span>
+            ) : null}
+            <label className="flex flex-col gap-1 text-xs text-white/55">
+              Location
+              <input
+                value={location}
+                onChange={(event) => onLocation(event.target.value)}
+                placeholder="e.g. DB room"
+                maxLength={80}
+                className="h-8 rounded-lg border border-white/15 bg-black px-2 text-sm text-paper"
+              />
+            </label>
+          </span>
+        ) : platePurchaseOrder({ po, location }) || location ? (
+          <span className="mt-2 block text-xs text-white/55">
+            {platePurchaseOrder({ po, location }) ? (
+              <span className="block">PO: {platePurchaseOrder({ po, location })}</span>
+            ) : null}
+            {location ? <span className="block">Location: {location}</span> : null}
+          </span>
         ) : null}
       </span>
     </li>
+  );
+}
+
+function PlateGroups({
+  plates,
+  groups,
+  sourceText,
+  fixedMm,
+  locationAt,
+  onLocation,
+  poAt,
+  onPo,
+  editable,
+}: {
+  plates: SavedOrder["plates"];
+  groups: PurchaseOrderGroup<SavedOrder["plates"][number]>[] | null;
+  sourceText: (index: number) => string;
+  fixedMm: number | null;
+  locationAt: (index: number, plate: SavedOrder["plates"][number]) => string;
+  onLocation: (index: number, value: string) => void;
+  poAt: (index: number, plate: SavedOrder["plates"][number]) => string;
+  onPo: (index: number, value: string) => void;
+  editable: boolean;
+}) {
+  const renderPlate = (plate: SavedOrder["plates"][number], index: number) =>
+    orderPlateItem(
+      plate,
+      index,
+      sourceText(index),
+      fixedMm,
+      locationAt(index, plate),
+      (value) => onLocation(index, value),
+      poAt(index, plate),
+      (value) => onPo(index, value),
+      editable
+    );
+
+  if (!groups) {
+    return (
+      <ul id="order-plate-list" className="mt-2 flex flex-col gap-3">
+        {plates.map((plate, index) => renderPlate(plate, index))}
+      </ul>
+    );
+  }
+
+  return (
+    <div id="order-plate-list" className="mt-3 flex flex-col gap-4">
+      {groups.map((group) => (
+        <section key={group.key || "no-po"}>
+          <h4 className="text-xs font-semibold tracking-wide text-[#fee100] uppercase">
+            {group.label || "No purchase order"}
+            <span className="ml-2 font-normal tracking-normal text-white/50 normal-case">
+              {group.qty} {group.qty === 1 ? "plate" : "plates"}
+            </span>
+          </h4>
+          <ul className="mt-2 flex flex-col gap-3">
+            {group.plates.map(({ plate, index }) => renderPlate(plate, index))}
+          </ul>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -533,6 +627,7 @@ export function OrdersBoard({
   const [note, setNote] = useState("");
   const [trackingLink, setTrackingLink] = useState("");
   const [locations, setLocations] = useState<string[]>([]);
+  const [pos, setPos] = useState<string[]>([]);
   const [invoiceUrl, setInvoiceUrl] = useState("");
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -564,6 +659,7 @@ export function OrdersBoard({
     setNote(order.note);
     setTrackingLink(order.trackingLink);
     setLocations(order.plates.map((plate) => plate.location ?? ""));
+    setPos(order.plates.map((plate) => plate.po ?? ""));
     setUniformText(order.uniformTextSize === true || order.uniformTextMm != null);
     setUniformTextMm(order.uniformTextMm != null ? String(order.uniformTextMm) : "");
     setPlatesOpen(false);
@@ -611,6 +707,7 @@ export function OrdersBoard({
       note,
       trackingLink,
       locations,
+      pos,
       uniformText,
       uniformTextMm,
       invoiceCc,
@@ -647,6 +744,7 @@ export function OrdersBoard({
         )
       );
       setLocations(savedOrder.plates.map((plate) => plate.location ?? ""));
+      setPos(savedOrder.plates.map((plate) => plate.po ?? ""));
       setUniformText(savedOrder.uniformTextSize === true || savedOrder.uniformTextMm != null);
       setUniformTextMm(savedOrder.uniformTextMm != null ? String(savedOrder.uniformTextMm) : "");
       setInvoiceCc((savedOrder.invoiceCcEmails ?? []).join(", "));
@@ -679,7 +777,7 @@ export function OrdersBoard({
       const response = await fetch(`/api/admin/orders/${selected.orderNumber}/proof/`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ invoiceUrl, plateLocations: locations }),
+        body: JSON.stringify({ invoiceUrl, plateLocations: locations, platePos: pos }),
       });
       const payload = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -699,6 +797,7 @@ export function OrdersBoard({
         )
       );
       setLocations(savedOrder.plates.map((plate) => plate.location ?? ""));
+      setPos(savedOrder.plates.map((plate) => plate.po ?? ""));
       setProofs((current) => ({
         ...current,
         [String(savedOrder.orderNumber)]: payload.proof!,
@@ -781,6 +880,19 @@ export function OrdersBoard({
       ? `${origin}${proofPath(selectedProof.token)}`
       : "";
   const platesLocked = proofBlocksPlateEdits(selectedProof);
+  const shownPlates = !selected
+    ? []
+    : platesLocked
+      ? selected.plates
+      : previewPlates(
+          selected.plates,
+          locations,
+          pos,
+          uniformText,
+          cleanUniformTextMm(uniformTextMm)
+        );
+  const poGroups = groupPlatesByPurchaseOrder(shownPlates);
+  const poSummary = purchaseOrderSummary(shownPlates);
 
   return (
     <div
@@ -892,6 +1004,7 @@ export function OrdersBoard({
                 ) : (
                   visible.map((order) => {
                     const downloadHold = cutFileDownloadHold(proofs[String(order.orderNumber)]);
+                    const poLine = purchaseOrderSummary(order.plates);
                     return (
                         <tr
                         key={order.orderNumber}
@@ -935,7 +1048,14 @@ export function OrdersBoard({
                             <span className="block text-xs text-white/45">{order.customerEmail}</span>
                           ) : null}
                         </td>
-                        <td className="px-3 py-3 font-mono">{orderItemCount(order.plates)}</td>
+                        <td className="px-3 py-3 font-mono">
+                          {orderItemCount(order.plates)}
+                          {poLine ? (
+                            <span className="mt-1 block max-w-56 font-sans text-[11px] leading-snug font-normal text-[#fee100]">
+                              {poLine}
+                            </span>
+                          ) : null}
+                        </td>
                         <td className="px-3 py-3 font-mono">{formatAud(order.totalCents)}</td>
                         <td className="px-3 py-3">{shippingLabel(order.shippingMethodId)}</td>
                         <td className="px-3 py-3 text-white/75">{formatOrderDate(order.createdAt)}</td>
@@ -1172,6 +1292,7 @@ export function OrdersBoard({
                 </button>
               </div>
               <p className="mt-2 text-sm text-white/80">{plateSizeSummary(selected.plates)}</p>
+              {poSummary ? <p className="mt-1 text-sm text-[#fee100]">{poSummary}</p> : null}
               {platesLocked ? (
                 <p className="mt-3 text-sm text-white/70">{PROOF_PLATE_LOCK_MESSAGE}</p>
               ) : (
@@ -1225,33 +1346,31 @@ export function OrdersBoard({
                 </>
               )}
               {platesOpen ? (
-              <ul id="order-plate-list" className="mt-2 flex flex-col gap-3">
-                {(platesLocked
-                  ? selected.plates
-                  : previewPlates(
-                      selected.plates,
-                      locations,
-                      uniformText,
-                      cleanUniformTextMm(uniformTextMm)
-                    )
-                ).map((plate, index) =>
-                  orderPlateItem(
-                    plate,
-                    index,
-                    selected.plates[index]?.text ?? plate.text,
-                    platesLocked ? null : uniformText ? cleanUniformTextMm(uniformTextMm) : null,
-                    platesLocked ? (plate.location ?? "") : (locations[index] ?? ""),
-                    (value) => {
-                      const next = selected.plates.map((_, plateIndex) =>
-                        plateIndex === index ? value : locations[plateIndex] ?? ""
-                      );
-                      setLocations(next);
-                      setSaved(false);
-                    },
-                    !platesLocked
-                  )
-                )}
-              </ul>
+                <PlateGroups
+                  plates={shownPlates}
+                  groups={poGroups}
+                  sourceText={(index) => selected.plates[index]?.text ?? shownPlates[index]?.text ?? ""}
+                  fixedMm={platesLocked ? null : uniformText ? cleanUniformTextMm(uniformTextMm) : null}
+                  locationAt={(index, plate) =>
+                    platesLocked ? (plate.location ?? "") : (locations[index] ?? "")
+                  }
+                  onLocation={(index, value) => {
+                    const next = selected.plates.map((_, plateIndex) =>
+                      plateIndex === index ? value : (locations[plateIndex] ?? "")
+                    );
+                    setLocations(next);
+                    setSaved(false);
+                  }}
+                  poAt={(index, plate) => (platesLocked ? (plate.po ?? "") : (pos[index] ?? ""))}
+                  onPo={(index, value) => {
+                    const next = selected.plates.map((_, plateIndex) =>
+                      plateIndex === index ? value : (pos[plateIndex] ?? "")
+                    );
+                    setPos(next);
+                    setSaved(false);
+                  }}
+                  editable={!platesLocked}
+                />
               ) : null}
               <p className="mt-3 text-right font-mono text-sm text-white/70">
                 Plates {formatAud(selected.subtotalCents)} · Shipping {formatAud(selected.shippingCents)} ·{" "}

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { tokenFromCookieHeader, verifyOrdersSession } from "@/lib/admin-auth";
-import { OrderUpdateError, parsePlateLocations } from "@/lib/orders";
+import { OrderUpdateError, parsePlateLocations, type OrderPatch } from "@/lib/orders";
+import { parsePlatePos } from "@/lib/plate-po";
 import { getOrderStore } from "@/lib/order-store";
 import { proofReplacementLockError } from "@/lib/proof-lock";
 import {
@@ -68,6 +69,15 @@ export async function POST(
     plateLocations = locations.locations;
   }
 
+  let platePos: string[] | undefined;
+  if ("platePos" in raw) {
+    const pos = parsePlatePos(raw.platePos);
+    if (!pos.ok) {
+      return NextResponse.json({ ok: false, error: pos.error }, { status: 400 });
+    }
+    platePos = pos.pos;
+  }
+
   const store = getOrderStore();
   if (!store) {
     return NextResponse.json(
@@ -91,9 +101,13 @@ export async function POST(
     if (lock) {
       return NextResponse.json({ ok: false, error: lock }, { status: 400 });
     }
-    const existing = plateLocations
-      ? await store.updateOrder(orderNumber, { plateLocations })
-      : current;
+    const platePatch: OrderPatch = {};
+    if (plateLocations) platePatch.plateLocations = plateLocations;
+    if (platePos) platePatch.platePos = platePos;
+    const existing =
+      plateLocations || platePos
+        ? await store.updateOrder(orderNumber, platePatch)
+        : current;
     if (!existing) {
       return NextResponse.json({ ok: false, error: "Unknown order." }, { status: 404 });
     }

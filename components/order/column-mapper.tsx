@@ -14,6 +14,8 @@ const FIELD_LABELS: Record<CsvField, string> = {
   qty: "Qty",
 };
 
+const OPTIONAL_FIELDS = ["po"] as const;
+
 export function ColumnMapper({
   document,
   mapping,
@@ -33,9 +35,9 @@ export function ColumnMapper({
         </h3>
         <p className="mt-1 text-sm leading-relaxed text-paper/60">
           Headers did not match the template exactly. Choose which column is
-          Colour, Width (mm), Height (mm), Text, and Qty. Other columns are
-          ignored. Accepted width/height names include width, height, w, h,
-          width_mm, and height_mm.
+          Colour, Width (mm), Height (mm), Text, and Qty. Purchase order is
+          optional. Other columns are ignored. Accepted width/height names
+          include width, height, w, h, width_mm, and height_mm.
         </p>
       </div>
 
@@ -57,6 +59,31 @@ export function ColumnMapper({
               className="h-9 rounded-lg border border-white/15 bg-charcoal px-2.5 text-sm text-paper outline-none focus-visible:border-laser focus-visible:ring-3 focus-visible:ring-laser/40"
             >
               <option value="">Choose column…</option>
+              {document.headers.map((header, index) => (
+                <option key={`${header}-${index}`} value={index}>
+                  {header}
+                </option>
+              ))}
+            </select>
+          </div>
+        ))}
+        {OPTIONAL_FIELDS.map((field) => (
+          <div key={field} className="flex flex-col gap-1.5">
+            <Label htmlFor={`map-${field}`} className="text-[11px] text-paper/65">
+              Purchase order <span className="text-paper/40">optional</span>
+            </Label>
+            <select
+              id={`map-${field}`}
+              value={mapping.po ?? ""}
+              onChange={(event) =>
+                onChange({
+                  ...mapping,
+                  po: event.target.value === "" ? null : Number(event.target.value),
+                })
+              }
+              className="h-9 rounded-lg border border-white/15 bg-charcoal px-2.5 text-sm text-paper outline-none focus-visible:border-laser focus-visible:ring-3 focus-visible:ring-laser/40"
+            >
+              <option value="">No purchase order column</option>
               {document.headers.map((header, index) => (
                 <option key={`${header}-${index}`} value={index}>
                   {header}

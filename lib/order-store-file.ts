@@ -205,6 +205,11 @@ export function createFileOrderStore(filePath: string): OrderStore {
             "Location list does not match the plates on this order."
           );
         }
+        if (patch.platePos && patch.platePos.length !== existing.plates.length) {
+          throw new OrderUpdateError(
+            "Purchase order list does not match the plates on this order."
+          );
+        }
         const beforeHash = platesApprovalHash(existing.plates);
         const next = applyOrderPatch(existing, patch);
         db.orders[index] = next;

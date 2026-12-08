@@ -14,6 +14,7 @@ import {
 } from "@/lib/label-design";
 import { engraveFontFamily } from "@/lib/engrave-fonts";
 import type { PlateObject, StoredPlate } from "@/lib/orders";
+import { platePurchaseOrder } from "@/lib/plate-po";
 
 export const ENGRAVE_FILL = "#000000";
 export const CUT_STROKE = "#FF0000";
@@ -64,7 +65,10 @@ export function serializeEngraveText(
 }
 
 export function serializeProductionSvg(
-  plate: Pick<StoredPlate, "widthMm" | "heightMm" | "colourLabel" | "adhesive3m" | "objects" | "holes">
+  plate: Pick<
+    StoredPlate,
+    "widthMm" | "heightMm" | "colourLabel" | "adhesive3m" | "objects" | "holes" | "po" | "location"
+  >
 ) {
   const texts = plate.objects
     .map((object) => serializeEngraveText(object, "", plate))
@@ -73,9 +77,13 @@ export function serializeProductionSvg(
   const material = plate.colourLabel
     ? `${plate.colourLabel}${plate.adhesive3m ? " · 3M adhesive" : ""}`
     : "unspecified laminate";
+  const po = platePurchaseOrder(plate);
+  const poNote = po
+    ? `\n  <!-- Purchase order: ${po.replaceAll("--", "—").replaceAll("<", "").replaceAll(">", "")} -->`
+    : "";
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${plate.widthMm}mm" height="${plate.heightMm}mm" viewBox="0 0 ${plate.widthMm} ${plate.heightMm}">
+<svg xmlns="http://www.w3.org/2000/svg" width="${plate.widthMm}mm" height="${plate.heightMm}mm" viewBox="0 0 ${plate.widthMm} ${plate.heightMm}">${poNote}
   <!-- TraffLabels production file. 1 user unit = 1 mm. Document size is the ordered plate. -->
   <!-- LightBurn: if import asks for SVG DPI, use ${LIGHTBURN_SVG_DPI} (Silhouette used 96 DPI). -->
   <!-- Black fill ${ENGRAVE_FILL} = engrave (text). Red stroke ${CUT_STROKE} = outer cut line and any hole cuts. -->
