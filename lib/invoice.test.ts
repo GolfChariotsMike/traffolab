@@ -209,6 +209,7 @@ assert.equal(invoiceDueDays(false), 7);
 assert.equal(invoiceDueDays(true), TRADE_ACCOUNT_DUE_DAYS);
 assert.equal(TRADE_ACCOUNT_DUE_DAYS, 14);
 assert.equal(ready.request.customerName, "Alex Nguyen");
+assert.equal(ready.request.lines[0]?.description, "Traffolyte labels, 20 × 10 mm");
 assert.match(ready.request.description, /Tax Invoice/);
 assert.match(ready.request.footer, /Tax Invoice/);
 assert.match(ready.request.footer, /\$6\.55/);
@@ -455,5 +456,271 @@ const again = await createProofInvoice(ready.request, flaky.gateway);
 assert.equal(again.created, false);
 assert.equal(again.invoice.id, retried.invoice.id);
 assert.equal(flaky.creates(), 1);
+
+function chargePlate(patch: Partial<StoredPlate> = {}): StoredPlate {
+  const qty = patch.qty ?? 1;
+  const unitCents = patch.unitCents ?? 400;
+  return plate({
+    widthMm: 40,
+    heightMm: 20,
+    ...patch,
+    qty,
+    unitCents,
+    lineCents: patch.lineCents ?? qty * unitCents,
+  });
+}
+
+/**
+ * Order #1010 shape: seven purchase orders, 140 × 40×20 mm at $4.00 and
+ * 95 × 20×10 mm at $1.50. Plates ex GST are $702.50. Postage stays a separate
+ * line, and the itemised invoice must total the same cents as the size lines.
+ */
+const order1010Breakdown = [
+  { po: "PO# 186BANN", large: 19, small: 11 },
+  { po: "PO# 187CABLE", large: 21, small: 13 },
+  { po: "PO# 188PUMP", large: 18, small: 12 },
+  { po: "PO# 189DB", large: 22, small: 15 },
+  { po: "PO# 190MCC", large: 20, small: 14 },
+  { po: "PO# 191SWB", large: 25, small: 16 },
+  { po: "PO# 192YARD", large: 15, small: 14 },
+] as const;
+
+const plates1010: StoredPlate[] = [];
+for (const row of order1010Breakdown) {
+  if (row.po === "PO# 186BANN") {
+    plates1010.push(
+      chargePlate({ location: row.po, qty: 10, unitCents: 400 }),
+      chargePlate({ location: "po# 186bann", qty: 9, unitCents: 400 })
+    );
+  } else {
+    plates1010.push(chargePlate({ location: row.po, qty: row.large, unitCents: 400 }));
+  }
+  plates1010.push(
+    chargePlate({
+      location: row.po,
+      widthMm: 20,
+      heightMm: 10,
+      qty: row.small,
+      unitCents: 150,
+    })
+  );
+}
+
+assert.equal(
+  plates1010.reduce((sum, item) => sum + (item.widthMm === 40 ? item.qty : 0), 0),
+  140
+);
+assert.equal(
+  plates1010.reduce((sum, item) => sum + (item.widthMm === 20 ? item.qty : 0), 0),
+  95
+);
+
+const plates1010Cents = 140 * 400 + 95 * 150;
+assert.equal(plates1010Cents, 70250);
+const order1010 = order({
+  orderNumber: 1010,
+  plates: plates1010,
+  subtotalCents: plates1010Cents,
+  shippingCents: 1000,
+  totalCents: plates1010Cents + 1000,
+});
+const summary1010 = proofPriceSummary(order1010.plates, order1010);
+const sizeLines1010 = buildInvoiceLines(summary1010);
+const poLines1010 = buildInvoiceLines(summary1010, order1010.plates);
+const poPlateLines1010 = poLines1010.filter((line) => line.kind === "plate");
+
+assert.equal(poPlateLines1010.length, 7);
+assert.deepEqual(
+  poPlateLines1010.map((line) => [line.description, line.quantity, line.unitAmountCents]),
+  order1010Breakdown.map((row) => [
+    `${row.po} - ${row.large} x 40x20 mm, ${row.small} x 20x10 mm Traffolyte labels`,
+    1,
+    row.large * 400 + row.small * 150,
+  ])
+);
+assert.equal(invoiceLineTotal(poPlateLines1010), plates1010Cents);
+assert.equal(
+  invoiceLineTotal(poPlateLines1010),
+  invoiceLineTotal(sizeLines1010.filter((line) => line.kind === "plate"))
+);
+assert.deepEqual(
+  poLines1010.filter((line) => line.kind !== "plate"),
+  sizeLines1010.filter((line) => line.kind !== "plate")
+);
+assert.equal(poLines1010.find((line) => line.kind === "shipping")?.description, "Standard postage");
+assert.equal(poLines1010.find((line) => line.kind === "shipping")?.unitAmountCents, 1000);
+assert.equal(poLines1010.find((line) => line.kind === "gst")?.description, "GST 10%");
+assert.equal(poLines1010.find((line) => line.kind === "adjustment"), undefined);
+assert.equal(invoiceLineTotal(poLines1010), invoiceLineTotal(sizeLines1010));
+assert.equal(invoiceLineTotal(poLines1010), summary1010.totalIncGstCents);
+assert.equal(summary1010.exGstCents - summary1010.shippingCents, plates1010Cents);
+
+const onePoPlates = plates1010.map((item) => ({ ...item, location: "PO# 186BANN" }));
+const onePoOrder = order({
+  plates: onePoPlates,
+  subtotalCents: plates1010Cents,
+  shippingCents: 1000,
+  totalCents: plates1010Cents + 1000,
+});
+const onePoSummary = proofPriceSummary(onePoPlates, onePoOrder);
+assert.deepEqual(buildInvoiceLines(onePoSummary, onePoPlates), buildInvoiceLines(onePoSummary));
+assert.match(buildInvoiceLines(onePoSummary, onePoPlates)[0]?.description ?? "", /^Traffolyte labels,/);
+
+const noPoPlates = plates1010.map((item) => ({ ...item, location: "" }));
+const noPoOrder = order({
+  plates: noPoPlates,
+  subtotalCents: plates1010Cents,
+  shippingCents: 1000,
+  totalCents: plates1010Cents + 1000,
+});
+const noPoSummary = proofPriceSummary(noPoPlates, noPoOrder);
+assert.deepEqual(buildInvoiceLines(noPoSummary, noPoPlates), buildInvoiceLines(noPoSummary));
+
+const mixedPoPlates = [
+  chargePlate({ location: "PO# 186BANN", qty: 19, unitCents: 400 }),
+  chargePlate({ location: "PO# 187CABLE", widthMm: 20, heightMm: 10, qty: 11, unitCents: 150 }),
+  chargePlate({ location: "", qty: 4, unitCents: 400 }),
+  chargePlate({ location: "   ", widthMm: 20, heightMm: 10, qty: 2, unitCents: 150 }),
+];
+const mixedPoCents = mixedPoPlates.reduce((sum, item) => sum + item.lineCents, 0);
+const mixedPoOrder = order({
+  plates: mixedPoPlates,
+  subtotalCents: mixedPoCents,
+  shippingCents: 1000,
+  totalCents: mixedPoCents + 1000,
+});
+const mixedSummary = proofPriceSummary(mixedPoPlates, mixedPoOrder);
+const mixedSizeLines = buildInvoiceLines(mixedSummary);
+const mixedPoLines = buildInvoiceLines(mixedSummary, mixedPoPlates);
+assert.deepEqual(
+  mixedPoLines
+    .filter((line) => line.kind === "plate")
+    .map((line) => [line.description, line.quantity, line.unitAmountCents]),
+  [
+    ["PO# 186BANN - 19 x 40x20 mm Traffolyte labels", 1, 7600],
+    ["PO# 187CABLE - 11 x 20x10 mm Traffolyte labels", 1, 1650],
+    ["Traffolyte labels, 20 × 10 mm", 2, 150],
+    ["Traffolyte labels, 40 × 20 mm", 4, 400],
+  ]
+);
+assert.equal(
+  invoiceLineTotal(mixedPoLines.filter((line) => line.kind === "plate")),
+  invoiceLineTotal(mixedSizeLines.filter((line) => line.kind === "plate"))
+);
+assert.deepEqual(
+  mixedPoLines.filter((line) => line.kind !== "plate"),
+  mixedSizeLines.filter((line) => line.kind !== "plate")
+);
+
+const driftedPoOrder = order({
+  plates: plates1010,
+  subtotalCents: plates1010Cents,
+  shippingCents: 1000,
+  shippingMethodId: "express",
+  totalCents: 70000,
+});
+const driftedPoSummary = proofPriceSummary(plates1010, driftedPoOrder);
+const driftedPoSize = buildInvoiceLines(driftedPoSummary);
+const driftedPoItemised = buildInvoiceLines(driftedPoSummary, plates1010);
+assert.equal(invoiceLineTotal(driftedPoItemised.filter((line) => line.kind === "plate")), plates1010Cents);
+assert.deepEqual(
+  driftedPoItemised.filter((line) => line.kind !== "plate"),
+  driftedPoSize.filter((line) => line.kind !== "plate")
+);
+assert.equal(invoiceLineTotal(driftedPoItemised), invoiceLineTotal(driftedPoSize));
+assert.ok((driftedPoItemised.find((line) => line.kind === "adjustment")?.unitAmountCents ?? 0) < 0);
+
+const zeroPoPlates = [
+  chargePlate({ location: "PO# ONE", qty: 2, unitCents: 400 }),
+  chargePlate({ location: "PO# ZERO", widthMm: 20, heightMm: 10, qty: 0, unitCents: 150, lineCents: 0 }),
+];
+const zeroPoOrder = order({
+  plates: zeroPoPlates,
+  subtotalCents: 800,
+  shippingCents: 0,
+  totalCents: 800,
+});
+const zeroPoSummary = proofPriceSummary(zeroPoPlates, zeroPoOrder);
+assert.deepEqual(buildInvoiceLines(zeroPoSummary, zeroPoPlates), buildInvoiceLines(zeroPoSummary));
+
+const spacedPoPlates = [
+  chargePlate({ location: "PO#  AAA", qty: 2, unitCents: 400 }),
+  chargePlate({ location: "po# aaa", widthMm: 20, heightMm: 10, qty: 3, unitCents: 150 }),
+  chargePlate({ location: "PO# BBB", qty: 1, unitCents: 400 }),
+];
+const spacedSummary = proofPriceSummary(
+  spacedPoPlates,
+  order({
+    plates: spacedPoPlates,
+    subtotalCents: 1650,
+    shippingCents: 0,
+    totalCents: 1650,
+  })
+);
+assert.deepEqual(
+  buildInvoiceLines(spacedSummary, spacedPoPlates)
+    .filter((line) => line.kind === "plate")
+    .map((line) => [line.description, line.unitAmountCents]),
+  [
+    ["PO# AAA - 2 x 40x20 mm, 3 x 20x10 mm Traffolyte labels", 1250],
+    ["PO# BBB - 1 x 40x20 mm Traffolyte labels", 400],
+  ]
+);
+
+const longPoPlates = [
+  ...Array.from({ length: 40 }, (_, index) =>
+    chargePlate({
+      location: "PO# LONGPO",
+      widthMm: 100 + index,
+      heightMm: 10,
+      qty: 1,
+      unitCents: 100,
+    })
+  ),
+  chargePlate({ location: "PO# OTHER", widthMm: 20, heightMm: 10, qty: 1, unitCents: 150 }),
+];
+const longPoCents = longPoPlates.reduce((sum, item) => sum + item.lineCents, 0);
+const longSummary = proofPriceSummary(
+  longPoPlates,
+  order({
+    plates: longPoPlates,
+    subtotalCents: longPoCents,
+    shippingCents: 1000,
+    totalCents: longPoCents + 1000,
+  })
+);
+const longLines = buildInvoiceLines(longSummary, longPoPlates);
+const longPoLine = longLines.find((line) => line.kind === "plate");
+assert.ok(longPoLine);
+assert.equal(longPoLine?.unitAmountCents, 4000);
+assert.ok((longPoLine?.description.length ?? 0) <= 500);
+assert.match(longPoLine?.description ?? "", /^PO# LONGPO - /);
+assert.match(longPoLine?.description ?? "", /\.\.\./);
+assert.match(longPoLine?.description ?? "", /Traffolyte labels$/);
+assert.equal(longLines[1]?.description, "PO# OTHER - 1 x 20x10 mm Traffolyte labels");
+assert.equal(invoiceLineTotal(longLines), invoiceLineTotal(buildInvoiceLines(longSummary)));
+
+const planned1010 = planProofInvoice({
+  order: order1010,
+  proof: proof(order1010),
+  tradeAccount: true,
+  companyName: "Rotech Pty Ltd",
+});
+assert.equal(planned1010.action, "ready");
+if (planned1010.action !== "ready") throw new Error("expected a PO invoice");
+assert.equal(planned1010.request.lines.filter((line) => line.kind === "plate").length, 7);
+assert.equal(
+  planned1010.request.lines[0]?.description,
+  "PO# 186BANN - 19 x 40x20 mm, 11 x 20x10 mm Traffolyte labels"
+);
+assert.equal(planned1010.request.lines.find((line) => line.kind === "shipping")?.unitAmountCents, 1000);
+assert.equal(invoiceLineTotal(planned1010.request.lines), planned1010.request.expectedTotalCents);
+assert.equal(planned1010.request.expectedTotalCents, summary1010.totalIncGstCents);
+assert.equal(planned1010.request.gstCents, summary1010.gstCents);
+assert.match(planned1010.request.description, /Tax Invoice for TraffLabels order #1010/);
+assert.match(planned1010.request.footer, /Tax Invoice/);
+assert.match(planned1010.request.footer, /inc GST/);
+assert.equal(planned1010.request.daysUntilDue, TRADE_ACCOUNT_DUE_DAYS);
+assert.equal(planned1010.request.customerName, "Rotech Pty Ltd");
 
 console.log("lib/invoice.test.ts: ok");
