@@ -15,16 +15,29 @@ import {
   proofPriceSummary,
   type ProofRecord,
 } from "@/lib/proofs";
-import { productName } from "@/lib/site";
+import { privatePageMeta } from "@/lib/seo-copy";
+import { absoluteUrl } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-export const metadata: Metadata = {
-  title: `Proof | ${productName}`,
-  description: "Check and approve a TraffLabels engraving proof.",
-  robots: { index: false, follow: false },
-};
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ token: string }>;
+}): Promise<Metadata> {
+  const { token } = await params;
+  return {
+    title: privatePageMeta.proof.title,
+    description: privatePageMeta.proof.description,
+    robots: { index: false, follow: false },
+    openGraph: {
+      url: absoluteUrl(`/proof/${token}/`),
+      title: privatePageMeta.proof.title,
+      description: privatePageMeta.proof.description,
+    },
+  };
+}
 
 function PlateFigure({ plate }: { plate: StoredPlate }) {
   const svg = proofPlateSvg(plate);

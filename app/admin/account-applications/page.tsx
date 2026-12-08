@@ -7,14 +7,15 @@ import {
   AccountApplicationSchemaError,
   type AccountApplication,
 } from "@/lib/account-application";
+import { privatePageMeta, withPageMeta } from "@/lib/seo-copy";
 import { getAccountApplicationStore } from "@/lib/account-application-store";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "Account applications | TraffLabels",
-  robots: { index: false, follow: false },
-};
+export const metadata: Metadata = withPageMeta("/admin/account-applications/", {
+  ...privatePageMeta.adminApplications,
+  index: false,
+});
 
 export default async function AdminAccountApplicationsPage() {
   const jar = await cookies();

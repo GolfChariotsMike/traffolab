@@ -11,17 +11,14 @@ import { PageHero } from "@/components/page-hero";
 import { RelatedLinks } from "@/components/related-links";
 import { Section, SectionHeading } from "@/components/section";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl, routes } from "@/lib/site";
+import { whatIsDescription, whatIsTitle, withPageMeta } from "@/lib/seo-copy";
+import { routes } from "@/lib/site";
 import { breadcrumbNode, webPageNode, websiteNode } from "@/lib/structured-data";
 
-const description =
-  "Traffolyte is multi-layer engraving laminate. The laser removes the top colour so text is the core — used for switchboard, circuit ID, and industrial tags in Perth.";
-
-export const metadata: Metadata = {
-  title: "What is Traffolyte? Engraving Laminate Explained | TraffLabels",
-  description,
-  alternates: { canonical: absoluteUrl(routes.whatIs) },
-};
+export const metadata: Metadata = withPageMeta(routes.whatIs, {
+  title: whatIsTitle,
+  description: whatIsDescription,
+});
 
 export default function WhatIsTraffolytePage() {
   return (
@@ -31,7 +28,7 @@ export default function WhatIsTraffolytePage() {
           websiteNode(),
           webPageNode({
             name: "What is Traffolyte?",
-            description,
+            description: whatIsDescription,
             path: routes.whatIs,
           }),
           breadcrumbNode([
@@ -84,8 +81,9 @@ export default function WhatIsTraffolytePage() {
             <CardHeader>
               <CardTitle>Plant and machinery</CardTitle>
               <CardDescription>
-                Asset numbers, valve tags, and warning legends that get wiped
-                down with solvents.
+                Asset numbers, <a href={routes.valves}>valve tags</a>, and{" "}
+                <a href={routes.equipment}>equipment IDs</a> for AHUs, FCUs,
+                condensers, and fans.
               </CardDescription>
             </CardHeader>
           </Card>
@@ -169,6 +167,21 @@ export default function WhatIsTraffolytePage() {
               title: "Malaga production belt",
               description:
                 "WA engraving for the northern light-industrial suburbs.",
+            },
+            {
+              href: routes.equipment,
+              title: "Equipment ID labels",
+              description: "Plates for AHUs, FCUs, condensers, and fans.",
+            },
+            {
+              href: routes.valves,
+              title: "Valve tags",
+              description: "Engraved valve tags for plant rooms.",
+            },
+            {
+              href: routes.hvac,
+              title: "HVAC-R labels",
+              description: "Mechanical services labels engraved in Perth.",
             },
           ]}
         />

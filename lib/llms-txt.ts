@@ -10,7 +10,7 @@ const pageCopy: Record<
 > = {
   "/": {
     title: "Home",
-    summary: "Engraved Traffolyte labels for trades and custom work.",
+    summary: "Engraved Traffolyte labels for Perth trades and custom work.",
   },
   "/traffolyte-labels-perth/": {
     title: "Traffolyte labels Perth",
@@ -23,6 +23,19 @@ const pageCopy: Record<
   "/switchboard-labels/": {
     title: "Switchboard labels",
     summary: "Circuit IDs, main switches, and isolator legends for Perth trades.",
+  },
+  "/equipment-id-labels/": {
+    title: "Equipment ID labels",
+    summary:
+      "AHU, FCU, condenser, and fan identification plates engraved in Perth.",
+  },
+  "/valve-tags/": {
+    title: "Valve tags",
+    summary: "Engraved Traffolyte valve tags for Perth plant rooms.",
+  },
+  "/hvac-mechanical-labels/": {
+    title: "HVAC-R and mechanical services",
+    summary: "Traffolyte labels for Perth HVAC-R and mechanical services.",
   },
   "/traffolyte-labels/malaga/": {
     title: "Malaga",

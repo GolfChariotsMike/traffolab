@@ -1,12 +1,14 @@
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { Separator } from "@/components/ui/separator";
-import { productName, routes, suburbs } from "@/lib/site";
+import { SALES_EMAIL } from "@/lib/account-application-copy";
+import { industryLinks, productName, routes, suburbs } from "@/lib/site";
 
 const footerNav = [
   { href: routes.hub, label: "Traffolyte labels Perth" },
   { href: routes.whatIs, label: "What is Traffolyte" },
   { href: routes.switchboard, label: "Switchboard labels" },
+  ...industryLinks,
   { href: routes.order, label: "Order" },
   { href: routes.contact, label: "Contact" },
 ] as const;
@@ -23,8 +25,14 @@ export function SiteFooter() {
               businesses. Designed online, nested for the laser, engraved in WA.
             </p>
             <p className="font-mono text-[11px] tracking-[0.12em] text-primary-foreground/45 uppercase">
-              {productName} · Perth · Stik Stickers group
+              {productName} · Perth
             </p>
+            <a
+              href={`mailto:${SALES_EMAIL}`}
+              className="w-fit text-sm text-primary-foreground/75 hover:text-primary-foreground"
+            >
+              {SALES_EMAIL}
+            </a>
           </div>
 
           <div className="flex flex-col gap-3">

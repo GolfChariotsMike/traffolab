@@ -36,7 +36,7 @@ export default async function OpenGraphImage() {
           </div>
         </div>
         <div style={{ fontSize: 22, color: "rgba(244,245,247,0.5)" }}>
-          Perth · Stik Stickers group
+          Perth · Western Australia
         </div>
       </div>
     ),

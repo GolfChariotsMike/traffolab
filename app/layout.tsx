@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
 import { SiteShell } from "@/components/site-shell";
+import { layoutDescription } from "@/lib/seo-copy";
 import { siteName, siteUrl } from "@/lib/site";
 import "./globals.css";
 
@@ -29,8 +30,7 @@ export const metadata: Metadata = {
     default: `${siteName} | Traffolyte Labels Perth WA`,
     template: `%s`,
   },
-  description:
-    "Traffolyte (engraving laminate) labels for Perth trades and businesses. Design online, engraved in WA. Stik Stickers group.",
+  description: layoutDescription,
   openGraph: {
     type: "website",
     locale: "en_AU",

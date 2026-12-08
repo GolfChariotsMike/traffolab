@@ -1,13 +1,15 @@
+import { SALES_EMAIL } from "@/lib/account-application-copy";
 import { absoluteUrl, siteName } from "@/lib/site";
 
 export type JsonLdNode = Record<string, unknown>;
 
 /**
  * Facts already published on the site: Perth / WA, Traffolyte engraving,
- * Australian-made, Stik Stickers group. No phone, street, hours, or ratings.
+ * Australian-made. No phone, street, hours, or ratings. The public site does
+ * not show a phone number, so LocalBusiness omits telephone as well.
  */
 export const organizationDescription =
-  "Traffolyte (engraving laminate) labels for Perth trades and businesses. Design online, engraved in WA. 100% owned & manufactured in Australia. Stik Stickers group.";
+  "Traffolyte (engraving laminate) labels for Perth trades and businesses. Design online, engraved in WA. 100% owned & manufactured in Australia.";
 
 export function organizationId() {
   return `${absoluteUrl("/")}#organization`;
@@ -27,6 +29,48 @@ export function organizationNode(): JsonLdNode {
         containedInPlace: { "@type": "State", name: "Western Australia" },
       },
     ],
+  };
+}
+
+/**
+ * Service-area business. Perth and Western Australia only — no street address,
+ * because the workshop is home-based and customers are not served at a counter.
+ * Email is the sales address already printed on the trade-account form.
+ */
+export function localBusinessNode(): JsonLdNode {
+  return {
+    "@type": "LocalBusiness",
+    "@id": `${absoluteUrl("/")}#localbusiness`,
+    name: siteName,
+    url: absoluteUrl("/"),
+    email: SALES_EMAIL,
+    description: organizationDescription,
+    areaServed: [
+      {
+        "@type": "City",
+        name: "Perth",
+        containedInPlace: { "@type": "State", name: "Western Australia" },
+      },
+      { "@type": "State", name: "Western Australia" },
+    ],
+  };
+}
+
+export function faqPageNode(input: {
+  path: string;
+  items: { question: string; answer: string }[];
+}): JsonLdNode {
+  return {
+    "@type": "FAQPage",
+    url: absoluteUrl(input.path),
+    mainEntity: input.items.map((item) => ({
+      "@type": "Question",
+      name: item.question,
+      acceptedAnswer: {
+        "@type": "Answer",
+        text: item.answer,
+      },
+    })),
   };
 }
 

@@ -6,22 +6,42 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { CtaBand } from "@/components/cta-band";
-import { FaqList } from "@/components/faq-list";
+import { FaqList, type FaqItem } from "@/components/faq-list";
 import { PageHero } from "@/components/page-hero";
 import { RelatedLinks } from "@/components/related-links";
 import { Section, SectionHeading } from "@/components/section";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl, routes } from "@/lib/site";
-import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
+import {
+  switchboardDescription,
+  switchboardTitle,
+  withPageMeta,
+} from "@/lib/seo-copy";
+import { routes } from "@/lib/site";
+import { breadcrumbNode, faqPageNode, serviceNode } from "@/lib/structured-data";
 
-const description =
-  "Engraved Traffolyte switchboard labels for Perth trades — circuit IDs, main switches, and isolators. Order a single legend in the TraffLabels designer, or upload a CSV schedule.";
+const faqs: FaqItem[] = [
+  {
+    question: "Can I order one replacement legend?",
+    answer:
+      "Yes. No minimum order — a single burnt or missing ID is a normal job.",
+  },
+  {
+    question: "Do you certify boards to AS/NZS 3000?",
+    answer:
+      "No. TraffLabels engraves identification labels that electricians use so AS/NZS 3000 boards stay clearly marked. Certification of the installation sits with the licensed electrician.",
+  },
+  {
+    question: "Where is the work done?",
+    answer:
+      "In Perth, Western Australia. Jobs are laser-engraved locally in Perth. See the Perth Traffolyte hub for production and shipping.",
+    links: [{ href: routes.hub, phrase: "Perth Traffolyte hub" }],
+  },
+];
 
-export const metadata: Metadata = {
-  title: "Switchboard Labels Perth | Engraved Circuit IDs | TraffLabels",
-  description,
-  alternates: { canonical: absoluteUrl(routes.switchboard) },
-};
+export const metadata: Metadata = withPageMeta(routes.switchboard, {
+  title: switchboardTitle,
+  description: switchboardDescription,
+});
 
 export default function SwitchboardLabelsPage() {
   return (
@@ -30,9 +50,13 @@ export default function SwitchboardLabelsPage() {
         data={[
           serviceNode({
             name: "Switchboard labels for Perth trades",
-            description,
+            description: switchboardDescription,
             path: routes.switchboard,
             areaName: "Perth",
+          }),
+          faqPageNode({
+            path: routes.switchboard,
+            items: faqs.map(({ question, answer }) => ({ question, answer })),
           }),
           breadcrumbNode([
             { name: "Home", path: routes.home },
@@ -89,39 +113,7 @@ export default function SwitchboardLabelsPage() {
 
       <Section className="pt-0">
         <SectionHeading eyebrow="FAQ" title="Ordering a board set" />
-        <FaqList
-          items={[
-            {
-              question: "Can I order one replacement legend?",
-              answer: (
-                <p>
-                  Yes. No minimum order — a single burnt or missing ID is a
-                  normal job.
-                </p>
-              ),
-            },
-            {
-              question: "Do you certify boards to AS/NZS 3000?",
-              answer: (
-                <p>
-                  No. TraffLabels engraves identification labels that electricians
-                  use so AS/NZS 3000 boards stay clearly marked. Certification
-                  of the installation sits with the licensed electrician.
-                </p>
-              ),
-            },
-            {
-              question: "Where is the work done?",
-              answer: (
-                <p>
-                  Perth / WA, under the Stik Stickers group. See the{" "}
-                  <a href={routes.hub}>Perth Traffolyte hub</a> for production
-                  and shipping.
-                </p>
-              ),
-            },
-          ]}
-        />
+        <FaqList items={faqs} />
       </Section>
 
       <Section className="pt-0">
@@ -155,6 +147,21 @@ export default function SwitchboardLabelsPage() {
               href: routes.welshpool,
               title: "Welshpool",
               description: "Welshpool–Kewdale corridor.",
+            },
+            {
+              href: routes.equipment,
+              title: "Equipment ID labels",
+              description: "AHU, FCU, condenser, and fan plates.",
+            },
+            {
+              href: routes.valves,
+              title: "Valve tags",
+              description: "Engraved tags for mechanical services valves.",
+            },
+            {
+              href: routes.hvac,
+              title: "HVAC-R labels",
+              description: "Labels for HVAC-R and mechanical services jobs.",
             },
           ]}
         />

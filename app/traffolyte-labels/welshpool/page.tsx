@@ -37,27 +37,26 @@ const welshpool = {
       title: "What is Traffolyte?",
       description: "Why laminate is specified on logistics-site boards.",
     },
+    {
+      href: routes.valves,
+      title: "Valve tags",
+      description: "Engraved valve tags for Welshpool and Kewdale plant.",
+    },
   ],
   faq: [
     {
       question: "Do you cover Kewdale as well as Welshpool?",
-      answer: (
-        <p>
-          Yes. Kewdale sits on the same logistics corridor and is covered by the
-          Perth metro service — post or arranged pickup — from the Welshpool
-          page or the city hub.
-        </p>
-      ),
+      answer:
+        "Yes. Kewdale sits on the same logistics corridor and is covered by the Perth metro service — post or arranged pickup — from the Welshpool page or the city hub.",
     },
     {
       question: "Can a warehouse order plant tags, not just circuit IDs?",
-      answer: (
-        <p>
-          Yes. Traffolyte is used for plant, rack, and isolator legends as well
-          as switchboard IDs. Start from the{" "}
-          <a href={routes.hub}>Perth hub</a> or the order stub.
-        </p>
-      ),
+      answer:
+        "Yes. Traffolyte is used for plant, rack, and isolator legends as well as switchboard IDs. Start from the Perth hub or the order page.",
+      links: [
+        { href: routes.hub, phrase: "Perth hub" },
+        { href: routes.order, phrase: "order page" },
+      ],
     },
   ],
 };

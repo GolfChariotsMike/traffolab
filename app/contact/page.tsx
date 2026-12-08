@@ -3,23 +3,21 @@ import { ContactForm } from "@/components/contact-form";
 import { PageHero } from "@/components/page-hero";
 import { Section } from "@/components/section";
 import { JsonLd } from "@/components/json-ld";
-import { contactTitle } from "@/lib/seo-copy";
-import { absoluteUrl, productName, routes } from "@/lib/site";
+import { SALES_EMAIL } from "@/lib/account-application-copy";
+import { contactDescription, contactTitle, withPageMeta } from "@/lib/seo-copy";
+import { productName, routes } from "@/lib/site";
 import {
   breadcrumbNode,
+  localBusinessNode,
   organizationNode,
   webPageNode,
   websiteNode,
 } from "@/lib/structured-data";
 
-const description =
-  "Send TraffLabels a job by email. Attach a CSV, spreadsheet, PDF, or photo, or type the legend.";
-
-export const metadata: Metadata = {
+export const metadata: Metadata = withPageMeta(routes.contact, {
   title: contactTitle,
-  description,
-  alternates: { canonical: absoluteUrl(routes.contact) },
-};
+  description: contactDescription,
+});
 
 export default function ContactPage() {
   return (
@@ -27,11 +25,12 @@ export default function ContactPage() {
       <JsonLd
         data={[
           organizationNode(),
+          localBusinessNode(),
           websiteNode(),
           webPageNode({
             type: "ContactPage",
             name: contactTitle,
-            description,
+            description: contactDescription,
             path: routes.contact,
           }),
           breadcrumbNode([
@@ -43,7 +42,18 @@ export default function ContactPage() {
       <PageHero
         eyebrow={productName}
         title="Contact us"
-        lede="Attach a schedule, spreadsheet, PDF, or photo, or type the job. TraffLabels engraves Traffolyte labels in WA."
+        lede={
+          <>
+            Attach a schedule, spreadsheet, PDF, or photo, or type the job. Email{" "}
+            <a
+              href={`mailto:${SALES_EMAIL}`}
+              className="underline underline-offset-2"
+            >
+              {SALES_EMAIL}
+            </a>
+            . TraffLabels engraves Traffolyte labels locally in Perth.
+          </>
+        }
         crumbs={[{ label: "Contact" }]}
       />
       <Section>

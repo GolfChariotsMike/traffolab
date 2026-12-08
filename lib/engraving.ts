@@ -33,7 +33,7 @@ export const sellPoints: SellPoint[] = [
     id: "03",
     side: "left",
     appear: 0.41,
-    title: "3M adhesive option",
+    title: "3M adhesive backing",
   },
   {
     id: "04",

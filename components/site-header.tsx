@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sheet";
 import { BrandLogo } from "@/components/brand-logo";
 import { cn } from "@/lib/utils";
-import { navLinks, routes } from "@/lib/site";
+import { industryLinks, navLinks, routes } from "@/lib/site";
 
 function isActive(pathname: string, href: string) {
   if (href === routes.home) return pathname === "/";
@@ -81,6 +81,16 @@ export function SiteHeader() {
               <Separator className="bg-primary-foreground/15" />
               <nav className="flex flex-col gap-1 px-4" aria-label="Mobile">
                 {navLinks.map((link) => (
+                  <SheetClose asChild key={link.href}>
+                    <Link
+                      href={link.href}
+                      className="py-2 text-sm text-primary-foreground/85 hover:text-primary-foreground"
+                    >
+                      {link.label}
+                    </Link>
+                  </SheetClose>
+                ))}
+                {industryLinks.map((link) => (
                   <SheetClose asChild key={link.href}>
                     <Link
                       href={link.href}

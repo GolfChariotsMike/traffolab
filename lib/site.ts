@@ -13,6 +13,9 @@ export const routes = {
   hub: "/traffolyte-labels-perth/",
   whatIs: "/what-is-traffolyte/",
   switchboard: "/switchboard-labels/",
+  equipment: "/equipment-id-labels/",
+  valves: "/valve-tags/",
+  hvac: "/hvac-mechanical-labels/",
   malaga: "/traffolyte-labels/malaga/",
   wangara: "/traffolyte-labels/wangara/",
   welshpool: "/traffolyte-labels/welshpool/",
@@ -24,7 +27,10 @@ export const routes = {
   contact: "/contact/",
 } as const;
 
-/** Published on the Stik Stickers store; also the fallback when CONTACT_TO is unset. */
+/**
+ * Workshop inbox when CONTACT_TO is unset. Not rendered on the public site.
+ * The address itself is an internal fallback, so the domain stays as-is.
+ */
 export const contactEmail = "info@stikstickers.com";
 
 export type SiteRoute = (typeof routes)[keyof typeof routes];
@@ -33,6 +39,12 @@ export const navLinks = [
   { href: routes.hub, label: "Perth labels" },
   { href: routes.whatIs, label: "What is Traffolyte" },
   { href: routes.switchboard, label: "Switchboard" },
+] as const;
+
+export const industryLinks = [
+  { href: routes.equipment, label: "Equipment ID labels" },
+  { href: routes.valves, label: "Valve tags" },
+  { href: routes.hvac, label: "HVAC-R labels" },
 ] as const;
 
 export const suburbs = [
@@ -61,6 +73,9 @@ export const sitemapPaths = [
   routes.hub,
   routes.whatIs,
   routes.switchboard,
+  routes.equipment,
+  routes.valves,
+  routes.hvac,
   routes.malaga,
   routes.wangara,
   routes.welshpool,

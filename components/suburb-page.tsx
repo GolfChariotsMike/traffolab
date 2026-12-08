@@ -5,8 +5,9 @@ import { PageHero } from "@/components/page-hero";
 import { RelatedLinks, type RelatedLink } from "@/components/related-links";
 import { Section, SectionHeading } from "@/components/section";
 import { JsonLd } from "@/components/json-ld";
-import { absoluteUrl, routes } from "@/lib/site";
-import { breadcrumbNode, serviceNode } from "@/lib/structured-data";
+import { suburbTitle, withPageMeta } from "@/lib/seo-copy";
+import { routes } from "@/lib/site";
+import { breadcrumbNode, faqPageNode, serviceNode } from "@/lib/structured-data";
 
 export type SuburbContent = {
   name: string;
@@ -21,11 +22,10 @@ export type SuburbContent = {
 };
 
 export function suburbMetadata(suburb: SuburbContent): Metadata {
-  return {
-    title: `Traffolyte Labels ${suburb.name} | Order Online | TraffLabels`,
+  return withPageMeta(suburb.path, {
+    title: suburbTitle(suburb.name),
     description: suburb.description,
-    alternates: { canonical: absoluteUrl(suburb.path) },
-  };
+  });
 }
 
 export function SuburbPage({ suburb }: { suburb: SuburbContent }) {
@@ -38,6 +38,10 @@ export function SuburbPage({ suburb }: { suburb: SuburbContent }) {
             description: suburb.description,
             path: suburb.path,
             areaName: suburb.name,
+          }),
+          faqPageNode({
+            path: suburb.path,
+            items: suburb.faq.map(({ question, answer }) => ({ question, answer })),
           }),
           breadcrumbNode([
             { name: "Home", path: routes.home },
