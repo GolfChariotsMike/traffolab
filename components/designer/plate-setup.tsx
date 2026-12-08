@@ -28,11 +28,13 @@ export function PlateSetup({
   onSize,
   onColour,
   onAdhesive,
+  onPo,
 }: {
   design: LabelDesign;
   onSize: (widthMm: number, heightMm: number) => void;
   onColour: (colourPair: ColourPairId) => void;
   onAdhesive: (adhesive3m: boolean) => void;
+  onPo: (po: string) => void;
 }) {
   const preset = exactSizePreset(design.widthMm, design.heightMm);
   const quote = priceForPlate(design.widthMm, design.heightMm, 1);
@@ -154,6 +156,26 @@ export function PlateSetup({
             onCheckedChange={onAdhesive}
           />
         </div>
+      </Fieldset>
+
+      <Fieldset legend="Purchase order">
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="plate-po" className="text-[11px] text-paper/65">
+            PO number
+          </Label>
+          <Input
+            id="plate-po"
+            value={design.po ?? ""}
+            maxLength={80}
+            placeholder="e.g. 186BANN"
+            onChange={(event) => onPo(event.target.value)}
+            className="h-8 bg-charcoal font-mono"
+          />
+        </div>
+        <p className="text-[11px] leading-relaxed text-paper/45">
+          Optional. Production sorts finished plates under this purchase order.
+          Leave it blank when the job has one order only.
+        </p>
       </Fieldset>
     </div>
   );

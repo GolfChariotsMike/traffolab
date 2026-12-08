@@ -12,6 +12,7 @@ import {
   type ColourPairId,
 } from "@/lib/label-design";
 import { cleanUniformTextMm } from "@/lib/orders";
+import { cleanPlatePo } from "@/lib/plate-po";
 import type { PlateObject, StoredPlate } from "@/lib/orders";
 import {
   SHIPPING_METHODS,
@@ -40,6 +41,8 @@ export type CheckoutLineInput = {
   colourPair?: ColourPairId;
   adhesive3m?: boolean;
   objects?: PlateObject[];
+  /** Purchase order number. Omitted when the plate has none. */
+  po?: string;
 };
 
 export type CheckoutRequest = {
@@ -255,6 +258,25 @@ export function parseCheckoutBody(body: unknown): CheckoutParseOk | CheckoutPars
         : undefined;
     const design = parseLineDesign(row, i + 1);
     if (!design.ok) return design;
+    let po: string | undefined;
+    if (row.po != null && row.po !== "") {
+      if (typeof row.po !== "string") {
+        return {
+          ok: false,
+          status: 400,
+          error: `Plate line ${i + 1} purchase order must be text.`,
+        };
+      }
+      const cleaned = cleanPlatePo(row.po);
+      if (cleaned === null) {
+        return {
+          ok: false,
+          status: 400,
+          error: `Plate line ${i + 1} purchase order must be 80 characters or fewer.`,
+        };
+      }
+      if (cleaned) po = cleaned;
+    }
     lines.push({
       widthMm,
       heightMm,
@@ -263,6 +285,7 @@ export function parseCheckoutBody(body: unknown): CheckoutParseOk | CheckoutPars
       colourPair: design.colourPair,
       adhesive3m: design.adhesive3m,
       objects: design.objects,
+      ...(po ? { po } : {}),
     });
   }
 
@@ -359,6 +382,7 @@ export function buildCheckout(request: CheckoutRequest): BuiltCheckout {
       adhesive3m: input.adhesive3m === true,
       text,
       objects,
+      ...(input.po ? { po: input.po } : {}),
     };
   });
   const laidOut = request.uniformTextMm

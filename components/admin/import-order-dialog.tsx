@@ -143,7 +143,7 @@ export function ImportOrderDialog({
               Add Order
             </h2>
             <p className="mt-1 text-sm text-white/60">
-              Creates a TraffLabels order with status NEW. No Stripe payment. Plate columns match the public list: colour, width, height, text, qty (mm).
+              Creates a TraffLabels order with status NEW. No Stripe payment. Plate columns match the public list: colour, width, height, text, qty (mm). An optional po column sets the purchase order on each plate.
             </p>
           </div>
           <button

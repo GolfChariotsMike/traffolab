@@ -131,6 +131,7 @@ export function OrderSummary() {
             colourPair: line.design.colourPair,
             adhesive3m: line.design.adhesive3m,
             objects: line.design.objects,
+            ...(line.design.po ? { po: line.design.po } : {}),
           })),
         }),
       });

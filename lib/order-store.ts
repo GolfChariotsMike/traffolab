@@ -383,6 +383,11 @@ export function createPostgresOrderStore(sql: Sql): OrderStore {
               "Location list does not match the plates on this order."
             );
           }
+          if (patch.platePos && patch.platePos.length !== current.plates.length) {
+            throw new OrderUpdateError(
+              "Purchase order list does not match the plates on this order."
+            );
+          }
           const beforeHash = platesApprovalHash(current.plates);
           const next = applyOrderPatch(current, patch);
           const rows = await tx<OrderRow[]>`

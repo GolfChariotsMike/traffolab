@@ -128,6 +128,9 @@ export function canonicalPlates(plates: StoredPlate[]) {
     qty: plate.qty,
     text: plate.text,
     location: (plate.location ?? "").trim(),
+    ...((plate.po ?? "").replace(/\s+/g, " ").trim()
+      ? { po: (plate.po ?? "").replace(/\s+/g, " ").trim() }
+      : {}),
     colourPair: plate.colourPair,
     adhesive3m: plate.adhesive3m === true,
     objects: plate.objects.map((object) => ({

@@ -46,6 +46,9 @@ const customer = {
   assert.equal(parsed.order.stripePaymentIntentId, null);
   assert.match(parsed.order.stripeSessionId, /^manual:/);
   assert.equal(parsed.order.plates[0].text, "MAIN SWITCH");
+  assert.equal(parsed.order.plates[0].po, "186BANN");
+  assert.equal(parsed.order.plates[1].po, undefined);
+  assert.equal(parsed.order.plates[2].po, "190CANN");
   assert.equal(parsed.order.plates[0].widthMm, 45);
   assert.equal(parsed.order.plates[0].heightMm, 12);
   assert.equal(parsed.order.plates[2].qty, 2);

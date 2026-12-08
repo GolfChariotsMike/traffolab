@@ -14,7 +14,7 @@ export function orderPatchChangesPlates(order: SavedOrder, patch: OrderPatch) {
 }
 
 /**
- * A live proof blocks plate, text, size, colour, location, and adhesive edits.
+ * A live proof blocks plate, text, size, colour, location, purchase order, and adhesive edits.
  * Status, notes, tracking, and invoice copies are not plate edits.
  * Returns the message for the client, or null when the save may proceed.
  */

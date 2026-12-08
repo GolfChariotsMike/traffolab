@@ -13,6 +13,7 @@
 
 import { serializeHoleCircles } from "@/lib/label-design";
 import type { StoredPlate } from "@/lib/orders";
+import { platePurchaseOrder } from "@/lib/plate-po";
 import {
   CUT_STROKE,
   ENGRAVE_FILL,
@@ -62,6 +63,8 @@ export type SkippedPlate = {
   widthMm: number;
   heightMm: number;
   text: string;
+  /** Display label such as "PO# 186BANN", or "" when the plate has none. */
+  po: string;
 };
 
 export type NestPlan = {
@@ -434,6 +437,7 @@ export function nestPlates(plates: StoredPlate[]): NestPlan {
           widthMm: plate.widthMm,
           heightMm: plate.heightMm,
           text: plate.text,
+          po: platePurchaseOrder(plate),
         });
       }
       return;
@@ -567,9 +571,9 @@ export function nestSheetFilename(orderNumber: number, sheet: NestSheet) {
   return `trafflabels-${orderNumber}-sheet-${sheet.index}-of-${sheet.sheetCount}-${slug}.svg`;
 }
 
-function legendLabel(text: string) {
-  const first = text.split("\n")[0]?.trim() ?? "";
-  return first || "Untitled plate";
+function legendLabel(text: string, po = "") {
+  const first = text.split("\n")[0]?.trim() || "Untitled plate";
+  return po ? `${first} · ${po}` : first;
 }
 
 export function serializeNestSheetSvg(orderNumber: number, sheet: NestSheet) {
@@ -582,7 +586,9 @@ export function serializeNestSheetSvg(orderNumber: number, sheet: NestSheet) {
         .map((object) => serializeEngraveText(object, suffix, placement.plate))
         .join("\n      ");
       const id = `plate-L${placement.lineIndex + 1}-c${placement.copy}`;
-      const body = texts ? `\n      ${texts}\n    ` : "";
+      const po = platePurchaseOrder(placement.plate);
+      const note = po ? `<!-- ${xmlComment(po)} -->` : "";
+      const body = texts || note ? `\n      ${note}${texts}\n    ` : "";
       return `    <g id="${escapeXml(id)}" data-rotation="${placement.rotation}" transform="${plateGroupTransform(placement)}">${body}</g>`;
     })
     .join("\n");
@@ -643,7 +649,7 @@ function placementRows(placements: NestPlacement[]) {
     label: string;
   }> = [];
   for (const placement of placements) {
-    const label = legendLabel(placement.plate.text);
+    const label = legendLabel(placement.plate.text, platePurchaseOrder(placement.plate));
     const last = rows[rows.length - 1];
     if (
       last &&
@@ -701,7 +707,7 @@ export function formatNestSummary(orderNumber: number, plan: NestPlan) {
     lines.push(`Skipped (no positive size):`);
     for (const skip of plan.skipped) {
       lines.push(
-        `  Line ${skip.lineIndex + 1}, copy ${skip.copy}: ${skip.widthMm} × ${skip.heightMm} mm — ${legendLabel(skip.text)}`
+        `  Line ${skip.lineIndex + 1}, copy ${skip.copy}: ${skip.widthMm} × ${skip.heightMm} mm — ${legendLabel(skip.text, skip.po)}`
       );
     }
     lines.push(``);

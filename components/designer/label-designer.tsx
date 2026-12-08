@@ -20,6 +20,7 @@ import {
   createTextObject,
   fitTextToPlate,
   designSummary,
+  designWithPo,
   downloadSvg,
   nextObjectId,
   DESIGN_STORAGE_KEY,
@@ -224,6 +225,7 @@ export function LabelDesigner() {
             onAdhesive={(adhesive3m) =>
               setDesign((current) => ({ ...current, adhesive3m }))
             }
+            onPo={(po) => setDesign((current) => designWithPo(current, po))}
           />
         </aside>
 
@@ -290,6 +292,15 @@ export function LabelDesigner() {
               onRemove={(id) =>
                 setOrderLines((current) =>
                   current.filter((line) => line.id !== id)
+                )
+              }
+              onPo={(id, po) =>
+                setOrderLines((current) =>
+                  current.map((line) =>
+                    line.id === id
+                      ? { ...line, design: designWithPo(line.design, po) }
+                      : line
+                  )
                 )
               }
               onContinue={continueOrder}

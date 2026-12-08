@@ -9,6 +9,7 @@ import {
   applyUniformTextSize,
   restoreIndividualLegendFit,
 } from "@/lib/label-design";
+import { parsePlatePos, withStoredPo } from "@/lib/plate-po";
 import type { CustomCutFile } from "@/lib/custom-cut-file";
 import type { EngraveFontFace, EngraveFontWeight, PlateHole } from "@/lib/label-design";
 import type { ShippingMethodId } from "@/lib/pricing";
@@ -52,6 +53,12 @@ export type StoredPlate = {
   holes?: PlateHole[];
   /** Optional switchboard or site group, set in the admin before a proof is sent. */
   location?: string;
+  /**
+   * Purchase order for this plate, for example "186BANN".
+   * Omitted when blank so older orders and their proof hashes stay unchanged.
+   * A location of "PO# 186BANN" is still read for orders saved before this field.
+   */
+  po?: string;
   /**
    * Set when this plate uses the order's shared text size for its dimensions.
    * Omitted on individually fitted plates so existing proof hashes stay put.
@@ -145,6 +152,8 @@ export type OrderPatch = {
   trackingLink?: string;
   /** One trimmed location per plate, in plate order. */
   plateLocations?: string[];
+  /** One purchase order per plate, in plate order. Blank clears that plate. */
+  platePos?: string[];
   /** Turn the shared text size on or off. Changing it rewrites the legends. */
   uniformTextSize?: boolean;
   /** Fixed em size for every plate. Null clears it. Omit to leave the current size. */
@@ -405,6 +414,12 @@ export function parseOrderPatch(
     patch.plateLocations = locations.locations;
   }
 
+  if ("platePos" in raw) {
+    const pos = parsePlatePos(raw.platePos);
+    if (!pos.ok) return pos;
+    patch.platePos = pos.pos;
+  }
+
   if ("uniformTextSize" in raw) {
     if (typeof raw.uniformTextSize !== "boolean") {
       return { ok: false, error: "Uniform text size must be on or off." };
@@ -435,6 +450,7 @@ export function parseOrderPatch(
     patch.note === undefined &&
     patch.trackingLink === undefined &&
     patch.plateLocations === undefined &&
+    patch.platePos === undefined &&
     patch.uniformTextSize === undefined &&
     patch.uniformTextMm === undefined &&
     patch.invoiceCcEmails === undefined
@@ -488,6 +504,15 @@ export function applyOrderPatch(order: SavedOrder, patch: OrderPatch, now = new 
         ...plate,
         location: nextLocations[index] ?? "",
       }));
+    }
+  }
+  if (patch.platePos) {
+    const nextPos = patch.platePos;
+    const posChanged = plates.some(
+      (plate, index) => (plate.po ?? "") !== (nextPos[index] ?? "")
+    );
+    if (posChanged) {
+      plates = plates.map((plate, index) => withStoredPo(plate, nextPos[index] ?? ""));
     }
   }
   const requested = requestedUniform(order, patch);
@@ -544,6 +569,7 @@ export function adminOrderUpdateBody(input: {
   note: string;
   trackingLink: string;
   locations: string[];
+  pos: string[];
   uniformText: boolean;
   uniformTextMm: string;
   invoiceCc: string;
@@ -561,6 +587,7 @@ export function adminOrderUpdateBody(input: {
     return { ok: false, error: "Fixed text size must be between 1 and 40 mm." };
   }
   body.plateLocations = input.locations;
+  body.platePos = input.pos;
   body.uniformTextSize = input.uniformText && fixedMm == null;
   body.uniformTextMm = input.uniformText ? fixedMm : null;
   return { ok: true, body };

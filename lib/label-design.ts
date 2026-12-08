@@ -6,6 +6,7 @@ import {
   type EngraveFontFace,
   type EngraveFontMetrics,
 } from "@/lib/engrave-fonts";
+import { platePurchaseOrder } from "@/lib/plate-po";
 
 export type { EngraveFontFace };
 
@@ -198,6 +199,8 @@ export type LabelDesign = {
   adhesive3m: boolean;
   objects: TextObject[];
   holes?: PlateHole[];
+  /** Purchase order, for example "186BANN". Omitted when blank. */
+  po?: string;
 };
 
 export type OrderLine = {
@@ -1269,9 +1272,23 @@ export function colourPairOf(design: LabelDesign) {
 
 export function designSummary(design: LabelDesign) {
   const colours = colourPairOf(design);
+  const po = platePurchaseOrder({ po: design.po });
   return `${design.widthMm} × ${design.heightMm} mm · ${colours.label} · square corners${
     design.adhesive3m ? " · 3M adhesive" : ""
-  }`;
+  }${po ? ` · ${po}` : ""}`;
+}
+
+/** Set or clear the purchase order. A blank value removes the field. */
+export function designWithPo(design: LabelDesign, po: string): LabelDesign {
+  const cleaned = po.replace(/[\r\n\t]+/g, " ").replace(/^\s+/, "").slice(0, 80);
+  if (!cleaned.trim()) {
+    if (!design.po) return design;
+    const next = { ...design };
+    delete next.po;
+    return next;
+  }
+  if (design.po === cleaned) return design;
+  return { ...design, po: cleaned };
 }
 
 export function plateFilename(design: LabelDesign) {
@@ -1289,29 +1306,33 @@ export function createLegendDesign(
   colourPair: ColourPairId,
   widthMm: number,
   heightMm: number,
-  text: string
+  text: string,
+  po = ""
 ): LabelDesign {
   const size = { widthMm, heightMm };
-  return {
-    version: DESIGN_VERSION,
-    ...size,
-    colourPair,
-    adhesive3m: false,
-    objects: [
-      fitTextToPlate(
-        {
-          id: "text-1",
-          type: "text",
-          text,
-          x: widthMm / 2,
-          y: heightMm / 2,
-          fontSize: MIN_FONT_MM,
-          align: "center",
-        },
-        size
-      ),
-    ],
-  };
+  return designWithPo(
+    {
+      version: DESIGN_VERSION,
+      ...size,
+      colourPair,
+      adhesive3m: false,
+      objects: [
+        fitTextToPlate(
+          {
+            id: "text-1",
+            type: "text",
+            text,
+            x: widthMm / 2,
+            y: heightMm / 2,
+            fontSize: MIN_FONT_MM,
+            align: "center",
+          },
+          size
+        ),
+      ],
+    },
+    po
+  );
 }
 
 export function createOrderLine(design: LabelDesign, qty = 1): OrderLine {
@@ -1414,6 +1435,7 @@ export function serializeDesignJson(design: LabelDesign) {
       core: colourPairOf(design).core,
       adhesive3m: design.adhesive3m,
       corners: "square" as const,
+      ...(design.po ? { po: design.po } : {}),
     },
     objects: design.objects,
   };
@@ -1432,7 +1454,7 @@ export function serializeLightBurnSvg(design: LabelDesign) {
   <!-- cut (#000000 stroke): plate outline -->
   <!-- engrave (#FF0000 fill): legend text, Arial weight 400 -->
   <!-- guide (#0000FF stroke): same outline for nesting reference; hide if unused -->
-  <!-- face ${colours.faceLabel} ${colours.face} / core ${colours.coreLabel} ${colours.core} · 3M adhesive: ${design.adhesive3m ? "yes" : "no"} -->
+  <!-- face ${colours.faceLabel} ${colours.face} / core ${colours.coreLabel} ${colours.core} · 3M adhesive: ${design.adhesive3m ? "yes" : "no"} -->${design.po ? `\n  <!-- Purchase order: ${escapeXml(design.po).replaceAll("--", "—")} -->` : ""}
   <metadata>
     ${escapeXml(JSON.stringify(serializeDesignJson(design)))}
   </metadata>
@@ -1525,6 +1547,7 @@ export function parseDesign(
       ? clampPlateSize(draft.widthMm, draft.heightMm)
       : clampFreeformPlateSize(draft.widthMm, draft.heightMm);
   const holes = normalizeHoles(draft.holes);
+  const po = typeof draft.po === "string" ? draft.po.replace(/\s+/g, " ").trim().slice(0, 80) : "";
   return {
     version: DESIGN_VERSION,
     ...size,
@@ -1532,6 +1555,7 @@ export function parseDesign(
     adhesive3m: draft.adhesive3m,
     objects: objects.map((object) => shrinkTextToPlate(object, size)),
     ...(holes.length > 0 ? { holes } : {}),
+    ...(po ? { po } : {}),
   };
 }
 

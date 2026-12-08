@@ -55,6 +55,7 @@ const lockedBody = adminOrderUpdateBody({
   note: "left with the courier",
   trackingLink: "https://auspost.com.au/track/ABC",
   locations: ["Switchroom"],
+  pos: ["186BANN"],
   uniformText: true,
   uniformTextMm: "6.438",
   invoiceCc: "accounts@rotech.example",
@@ -62,6 +63,7 @@ const lockedBody = adminOrderUpdateBody({
 assert.equal(lockedBody.ok, true);
 if (!lockedBody.ok) throw new Error("expected a locked save body");
 assert.equal("plateLocations" in lockedBody.body, false);
+assert.equal("platePos" in lockedBody.body, false);
 assert.equal("uniformTextSize" in lockedBody.body, false);
 assert.equal("uniformTextMm" in lockedBody.body, false);
 assert.equal(lockedBody.body.status, "SHIPPED");
@@ -75,6 +77,7 @@ const openBody = adminOrderUpdateBody({
   note: "",
   trackingLink: "",
   locations: ["Switchroom"],
+  pos: ["186BANN"],
   uniformText: true,
   uniformTextMm: "6.438",
   invoiceCc: "",
@@ -82,6 +85,7 @@ const openBody = adminOrderUpdateBody({
 assert.equal(openBody.ok, true);
 if (!openBody.ok) throw new Error("expected an open save body");
 assert.deepEqual(openBody.body.plateLocations, ["Switchroom"]);
+assert.deepEqual(openBody.body.platePos, ["186BANN"]);
 assert.equal(openBody.body.uniformTextSize, false);
 assert.equal(openBody.body.uniformTextMm, 6.4);
 
@@ -91,6 +95,7 @@ const badSize = adminOrderUpdateBody({
   note: "",
   trackingLink: "",
   locations: [],
+  pos: [],
   uniformText: true,
   uniformTextMm: "80",
   invoiceCc: "",
@@ -286,6 +291,11 @@ const hostileLocation = await saveLikeTheDashboard(approvedOrder.orderNumber, {
 });
 assert.equal(hostileLocation.status, 400);
 assert.equal(hostileLocation.error, PROOF_PLATE_LOCK_MESSAGE);
+const hostilePo = await saveLikeTheDashboard(approvedOrder.orderNumber, {
+  platePos: ["186BANN", "190CANN"],
+});
+assert.equal(hostilePo.status, 400);
+assert.equal(hostilePo.error, PROOF_PLATE_LOCK_MESSAGE);
 const afterHostile = await store.getOrder(approvedOrder.orderNumber);
 assert.deepEqual(afterHostile?.plates, stray.order?.plates);
 assert.equal((await store.getLatestProof(approvedOrder.id))?.status, "approved");
@@ -362,11 +372,13 @@ assert.equal(await store.getLatestProof(openOrder.id), null);
 const opened = await saveLikeTheDashboard(openOrder.orderNumber, {
   uniformTextMm: 5,
   plateLocations: ["Workshop"],
+  platePos: ["186BANN"],
   note: "before a proof",
 });
 assert.equal(opened.status, 200);
 assert.equal(opened.order?.note, "before a proof");
 assert.equal(opened.order?.plates[0].location, "Workshop");
+assert.equal(opened.order?.plates[0].po, "186BANN");
 assert.equal(opened.order?.plates[0].objects[0].fontSize, 5);
 assert.equal(opened.order?.uniformTextMm, 5);
 const firstLink = await replaceLikeTheDashboard(openOrder.orderNumber);

@@ -51,6 +51,14 @@ assert.match(svg, /font-family="Arial, Helvetica, sans-serif"/);
 assert.match(svg, /use 96/);
 assert.match(svg, /1 user unit = 1 mm/);
 assert.doesNotMatch(svg, /fill="#F5D000"/);
+assert.doesNotMatch(svg, /Purchase order/);
+
+const labelled = serializeProductionSvg({ ...plate, po: "186BANN" });
+assert.match(labelled, /<!-- Purchase order: PO# 186BANN -->/);
+assert.match(labelled, /<rect x="0" y="0" width="60" height="20"/);
+const fromLocation = serializeProductionSvg({ ...plate, location: "PO# 190CANN" });
+assert.match(fromLocation, /<!-- Purchase order: PO# 190CANN -->/);
+assert.doesNotMatch(serializeProductionSvg({ ...plate, location: "DB room" }), /Purchase order/);
 
 const second: StoredPlate = {
   ...plate,
